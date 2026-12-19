@@ -4,6 +4,10 @@ export function compileIntent(raw){
  if(!raw||typeof raw!=='object'||Array.isArray(raw)||Object.keys(raw).some(k=>!['operation','facts'].includes(k)))throw Error('Invalid intent');
  if(raw.operation==='unsupported')return {state:'unsupported',executionAuthorized:false};
  if(raw.operation!=='payment_review'||!raw.facts||typeof raw.facts!=='object'||Array.isArray(raw.facts)||Object.keys(raw.facts).some(k=>!Object.hasOwn(fields,k)))throw Error('Invalid operation');
+ for(const [k,v] of Object.entries(raw.facts)){
+ if(v==null)continue;
+ if(k==='currency'? !['USD','EUR','GBP','JPY','BRL'].includes(v):k.endsWith('Verified')?typeof v!=='boolean':!Number.isSafeInteger(v)||v<=0)throw Error('Invalid intent facts');
+ }
  const missing=Object.keys(fields).filter(k=>raw.facts[k]==null);
  if(missing.length)return {state:'clarification_required',facts:Object.fromEntries(Object.keys(fields).filter(k=>raw.facts[k]!=null).map(k=>[k,raw.facts[k]])),questions:missing.map(field=>({field,question:fields[field]})),executionAuthorized:false};
  return {state:'preview_ready',plan:compilePayment(raw.facts),executionAuthorized:false};

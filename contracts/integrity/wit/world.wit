@@ -5,6 +5,7 @@ interface contracts {
   user-profile: option<list<u8>>,
   context: option<list<u8>>,
  }
+ review: func(req: generic-input) -> result<list<u8>, string>;
  verify: func(req: generic-input) -> result<list<u8>, string>;
 }
 world integrity { export contracts; }

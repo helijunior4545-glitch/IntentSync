@@ -1,7 +1,34 @@
 # IntentSync
 
-Human Intent. Machine Precision.
+**Human Intent. Machine Precision.**
 
-Local development workspace for deterministic SHA-256 execution, optional OpenAI intent interpretation, and per-identity receipts. Terminal 3 is not integrated. Do not enter sensitive data or expose publicly.
+IntentSync is a public reasoning-middleware demo for payment exception review. It compiles explicit human facts into a deterministic policy plan, requests clarification, binds visitor confirmation to the plan digest, records the decision and offers the receipt for download. It never transfers funds, updates an external queue, verifies invoice/vendor assertions, or treats demo confirmation as enterprise authorization.
 
-Node 22+: run `node --test`. Configure `INTENTSYNC_TOKENS` as a JSON object mapping unique workspace IDs to independently generated random tokens (at least 32 characters). Generate each token with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`. Export the configuration privately in your shell; never commit it. Set OPENAI_API_KEY and OPENAI_MODEL for optional AI mode. Run `node src/server.mjs` and open http://localhost:3000. Enter the workspace token in the form. Receipts are isolated by identity; old unscoped receipts are not exposed. Checksums are not signatures. No live integration or test results have been verified yet.
+## Start
+
+Node 22+: `npm install`, `npm test`, `npm start`. Open http://localhost:3000. The public demo uses a temporary browser session; no visitor token is required. Use synthetic data only. For AI set `OPENAI_API_KEY` and `OPENAI_MODEL` in the server environment. Structured review is available without OpenAI.
+
+## Terminal 3 sandbox
+
+The sandbox service key is server-only. Set `T3N_API_KEY` privately; inspect Developer diagnostics for a sanitized status. No credential should be pasted into the browser or committed. SDK 5.15.2 is pinned. If the installed SDK exposes the current trust-anchor resolver, the server requests a sandbox trust anchor; otherwise the receipt does not claim verified attestation. The public visitor is not a Terminal 3 data owner or delegated agent.
+
+The Rust component exports `verify` (SHA-256 verification) and `review` (independent payment policy evaluation). The latter returns a correlated decision and recommended route, not a payment or an externally persisted queue item.
+
+1. Download the verified `integrity-<commit>` Actions artifact from the Confidential contract validation workflow. Extract locally and verify `sha256sum -c SHA256SUMS`.
+2. On a trusted operator machine with the repository, Node dependencies and the sandbox tenant key already in the environment, run:
+   `node scripts/t3-register.mjs /absolute/path/intentsync_integrity.wasm <sha256-from-verified-artifact> 0.2.0 register:0.2.0:<sha256-from-verified-artifact>`
+   This is a one-time metered tenant operation, not a public route. Save the returned contract ID and name; reconcile before retrying an uncertain result. The tenant must already be provisioned by Terminal 3.
+3. Only after registration succeeds, set `T3N_REVIEW_VERSION=0.2.0` in the server secrets/environment and redeploy. The server derives the contract name from the authenticated service DID; the browser cannot select another contract/function.
+4. Compile a synthetic review and choose **Confirm in Terminal 3**. The server compares the returned review ID, digest, decision and route to its own plan. Errors fail closed without local fallback or automatic retries. Use the receipt and Terminal 3 activity log to validate the live call. The currently pinned SDK's live response has not yet been verified against the deployed sandbox.
+5. Check the local route separately; it never marks a Terminal 3 contract as executed.
+
+## API lifecycle
+
+- POST /api/reason: compile explicit payment-review facts via AI.
+- POST /api/clarify: answer only outstanding fields.
+- POST /api/payment-review: structured preview without AI.
+- GET /api/review/current: recover the current session's compiled review.
+- POST /api/review/finalize: exact current review ID, digest, confirmation and runtime. No arbitrary instructions. Returns an idempotent result within the current session.
+- GET /api/evidence/:id: current session's receipt, with checksum verification.
+
+The demo limits metered operations and stores session state in process memory, so restart clears authorization and replay state. Receipt files are scoped to the visitor session, with persistence determined by deployment storage. Checksums detect accidental corruption, not malicious rewriting. Production adoption requires verified enterprise policy/facts, organizational identity and delegation, durable multi-instance storage, retention controls, and integration with authoritative business systems.

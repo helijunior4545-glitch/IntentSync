@@ -6,10 +6,11 @@ export async function sandboxSession({key=process.env.T3N_API_KEY,load=()=>impor
  await stage('environment_setup',()=>sdk.setEnvironment('sandbox'));
  const address=await stage('credential_format',()=>sdk.eth_get_address(key));
  const wasmComponent=await stage('wasm_load',()=>sdk.loadWasmComponent());
- const client=await stage('client_setup',()=>new sdk.T3nClient({wasmComponent,handlers:{EthSign:sdk.metamask_sign(address,undefined,key)}}));
+ const trustAnchor=typeof sdk.resolveTrustAnchor==='function'?await stage('trust_anchor',()=>sdk.resolveTrustAnchor('sandbox')):undefined;
+ const client=await stage('client_setup',()=>new sdk.T3nClient({wasmComponent,...(trustAnchor?{trustAnchor}:{}),handlers:{EthSign:sdk.metamask_sign(address,undefined,key)}}));
  await stage('handshake',()=>client.handshake());
  const did=await stage('authentication',()=>client.authenticate(sdk.createEthAuthInput(address)));
- return {client,did,sdk};
+ return {client,did,sdk,trustAnchorConfigured:!!trustAnchor};
 }
 export async function connectSandbox(options){return (await sandboxSession(options)).client;}
 export async function sandboxUsage(options){
