@@ -1,0 +1,4 @@
+package intentsync:integrity;
+world integrity {
+  export verify: func(input: list<u8>, expected: list<u8>) -> result<bool, string>;
+}
