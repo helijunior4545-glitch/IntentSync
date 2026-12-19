@@ -11,6 +11,6 @@
     "test": "node --test"
   },
   "dependencies": {
-    "@terminal3/t3n-sdk": "5.15.2"
+    "@terminal3/t3n-sdk": "5.44.0"
   }
 }

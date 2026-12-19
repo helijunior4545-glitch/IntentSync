@@ -1,3 +1,4 @@
+import {releaseInfo} from './release-info.mjs';
 import {startReview,reviewView,finalizeReview} from './review-workflow.mjs';
 import {executionReadiness} from './execution-readiness.mjs';
 import {clarify} from './conversation.mjs';
@@ -11,11 +12,13 @@ import {record,retrieve,listReviewCases} from './evidence.mjs';
 import {interpret} from './cognitive.mjs';
 import {execute} from './engine.mjs';
 import {terminal3Status} from './terminal3-status.mjs';
+const release=await releaseInfo();
 const page=await readFile(new URL('../public/index.html',import.meta.url));
 createServer(async(req,res)=>{
  res.setHeader('X-Content-Type-Options','nosniff');
  res.setHeader('Cache-Control','no-store');
  if(req.method==='GET'&&req.url==='/health'){res.setHeader('Content-Type','application/json');return res.end(JSON.stringify({status:'ok'}));}
+ if(req.method==='GET'&&req.url==='/api/release'){res.setHeader('Content-Type','application/json');return res.end(JSON.stringify(release));}
  if(req.method==='GET'&&req.url==='/'){res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(page);}
  res.setHeader('Content-Type','application/json');
  if(!['GET','POST'].includes(req.method)){res.statusCode=405;return res.end('{}');}

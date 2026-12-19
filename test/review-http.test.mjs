@@ -13,6 +13,7 @@ test('HTTP end-to-end structured review, session isolation, confirmation, replay
  const base='http://127.0.0.1:'+port;
  try{
   let healthy=false;for(let i=0;i<70;i++){try{healthy=(await fetch(base+'/health')).ok;if(healthy)break;}catch{}await new Promise(r=>setTimeout(r,50));}assert.ok(healthy);
+  const release=await (await fetch(base+'/api/release')).json();assert.equal(release.application,'IntentSync');assert.equal(release.contract?.version,'0.2.0');
   const initial=await fetch(base+'/api/review/current');const cookie=initial.headers.get('set-cookie').split(';')[0];assert.ok(cookie);
   const post=(path,data,session=cookie)=>fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json',Cookie:session,Origin:base},body:JSON.stringify(data)});
   assert.equal((await fetch(base+'/api/payment-review',{method:'POST',headers:{'Content-Type':'application/json',Origin:'https://untrusted.example'},body:'{}'})).status,403);

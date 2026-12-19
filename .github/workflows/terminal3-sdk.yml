@@ -2,7 +2,7 @@ name: Terminal 3 SDK compatibility
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/terminal3-sdk.yml', 'scripts/t3-sdk-check.mjs', 'src/terminal3.mjs']
+    paths: ['.github/workflows/terminal3-sdk.yml', 'package.json', 'scripts/t3-sdk-check.mjs', 'scripts/t3-preflight.mjs', 'src/terminal3.mjs']
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,5 +17,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --no-save --package-lock=false --ignore-scripts @terminal3/t3n-sdk@5.15.2
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund
       - run: node scripts/t3-sdk-check.mjs
+      - name: Sandbox trust manifest diagnostic (manual dispatch only)
+        if: github.event_name == 'workflow_dispatch'
+        run: node scripts/t3-preflight.mjs --trust-only
