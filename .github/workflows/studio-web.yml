@@ -40,7 +40,11 @@ jobs:
         run: |
           set -euo pipefail
           printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker push "$IMAGE:$GITHUB_SHA"
+          for attempt in 1 2 3; do
+            if docker push "$IMAGE:$GITHUB_SHA"; then break; fi
+            if [ "$attempt" = 3 ]; then exit 1; fi
+            sleep "$((attempt * 5))"
+          done
           DIGEST="$(docker image inspect "$IMAGE:$GITHUB_SHA" --format '{{range .RepoDigests}}{{println .}}{{end}}' | grep -F "$IMAGE@sha256:" | head -n1)"
           [[ "$DIGEST" =~ @sha256:[a-f0-9]{64}$ ]]
           gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f state=success -f context=lojasnova/studio-web -f target_url="https://$DIGEST" -f description="Verified ARM64 OCI runtime"
