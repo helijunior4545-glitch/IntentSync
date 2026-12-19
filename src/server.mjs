@@ -9,6 +9,7 @@ const page=await readFile(new URL('../public/index.html',import.meta.url));
 createServer(async(req,res)=>{
  res.setHeader('X-Content-Type-Options','nosniff');
  res.setHeader('Cache-Control','no-store');
+ if(req.method==='GET'&&req.url==='/health'){res.setHeader('Content-Type','application/json');return res.end(JSON.stringify({status:'ok'}));}
  if(req.method==='GET'&&req.url==='/'){res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(page);}
  res.setHeader('Content-Type','application/json');
  let identity;try{identity=authenticate(req.headers.authorization);}catch{res.statusCode=503;return res.end(JSON.stringify({error:'Authentication configuration invalid'}));}
@@ -29,4 +30,4 @@ createServer(async(req,res)=>{
  const result=execute(payload);
  res.end(JSON.stringify({result,receipt:await record(result,'direct',evidenceDir)}));
  }catch{res.statusCode=400;res.end('{"error":"Invalid or unsupported plan"}');}
-}).listen(3000,'127.0.0.1');
+}).listen(Number(process.env.PORT||3000),process.env.HOST||'127.0.0.1');
