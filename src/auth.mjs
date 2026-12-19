@@ -11,3 +11,11 @@ export function authenticate(header,config=process.env.INTENTSYNC_TOKENS){
  }
  return identity;
 }
+
+export function authenticationDiagnostic(header,config=process.env.INTENTSYNC_TOKENS){
+ if(!config)return 'workspace_not_configured';
+ try{const users=JSON.parse(config);if(!users||typeof users!=='object'||Array.isArray(users)||!Object.keys(users).length) return 'workspace_configuration_invalid';authenticate('Bearer '+'x'.repeat(32),config);}catch{return 'workspace_configuration_invalid';}
+ if(typeof header!=='string'||!header.startsWith('Bearer '))return 'authorization_header_missing';
+ if(header.slice(7).length<32||header.slice(7).length>256)return 'token_length_invalid';
+ return 'token_not_recognized';
+}

@@ -1,0 +1,4 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {authenticationDiagnostic} from '../src/auth.mjs';
+test('authentication diagnostics distinguish missing configuration and header',()=>{const config=JSON.stringify({admin:'a'.repeat(64)});assert.equal(authenticationDiagnostic(undefined,''),'workspace_not_configured');assert.equal(authenticationDiagnostic(undefined,'{}'),'workspace_configuration_invalid');assert.equal(authenticationDiagnostic(undefined,config),'authorization_header_missing');assert.equal(authenticationDiagnostic('Bearer short',config),'token_length_invalid');assert.equal(authenticationDiagnostic('Bearer '+'b'.repeat(64),config),'token_not_recognized');assert.equal(authenticationDiagnostic(undefined,'invalid'),'workspace_configuration_invalid');});

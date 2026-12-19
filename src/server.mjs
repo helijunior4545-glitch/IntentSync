@@ -1,5 +1,5 @@
 import {join} from 'node:path';
-import {authenticate} from './auth.mjs';
+import {authenticate,authenticationDiagnostic} from './auth.mjs';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {record,retrieve} from './evidence.mjs';
@@ -13,8 +13,8 @@ createServer(async(req,res)=>{
  if(req.method==='GET'&&req.url==='/health'){res.setHeader('Content-Type','application/json');return res.end(JSON.stringify({status:'ok'}));}
  if(req.method==='GET'&&req.url==='/'){res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(page);}
  res.setHeader('Content-Type','application/json');
- let identity;try{identity=authenticate(req.headers.authorization);}catch{res.statusCode=503;return res.end(JSON.stringify({error:'Authentication configuration invalid'}));}
- if(!identity){res.statusCode=401;return res.end(JSON.stringify({error:'Authentication required'}));}
+ let identity;try{identity=authenticate(req.headers.authorization);}catch{res.statusCode=503;return res.end(JSON.stringify({error:'Authentication configuration invalid',diagnostic:'workspace_configuration_invalid'}));}
+ if(!identity){res.statusCode=401;return res.end(JSON.stringify({error:'Authentication required',diagnostic:authenticationDiagnostic(req.headers.authorization)}));}
  if(req.method==='GET'&&req.url==='/api/terminal3/status'){
  const report=await terminal3Status();
  res.statusCode=report.authenticated?200:503;
