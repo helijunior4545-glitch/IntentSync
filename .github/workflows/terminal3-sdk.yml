@@ -1,0 +1,21 @@
+name: Terminal 3 SDK compatibility
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/terminal3-sdk.yml', 'scripts/t3-sdk-check.mjs', 'src/terminal3.mjs']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sdk:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts @terminal3/t3n-sdk@5.15.2
+      - run: node scripts/t3-sdk-check.mjs
