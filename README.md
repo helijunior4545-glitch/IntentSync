@@ -2,7 +2,7 @@
 
 **Human Intent. Machine Precision.**
 
-IntentSync is a public reasoning-middleware demo for payment exception review. It compiles explicit human facts into a deterministic policy plan, requests clarification, binds visitor confirmation to the plan digest, records the decision and offers the receipt for download. It never transfers funds, updates an external queue, verifies invoice/vendor assertions, or treats demo confirmation as enterprise authorization.
+IntentSync is a public reasoning-middleware demo for payment exception review. It compiles explicit human facts into a deterministic policy plan, requests clarification, binds visitor confirmation to the plan digest, records the decision as a case in its own inbox and offers the receipt for download. It never transfers funds or updates an external queue, verifies invoice/vendor assertions, or treats demo confirmation as enterprise authorization.
 
 ## Start
 
@@ -27,8 +27,9 @@ The Rust component exports `verify` (SHA-256 verification) and `review` (indepen
 - POST /api/reason: compile explicit payment-review facts via AI.
 - POST /api/clarify: answer only outstanding fields.
 - POST /api/payment-review: structured preview without AI.
+- GET /api/review/cases: list session-isolated operational cases from verified receipt records.
 - GET /api/review/current: recover the current session's compiled review.
-- POST /api/review/finalize: exact current review ID, digest, confirmation and runtime. No arbitrary instructions. Returns an idempotent result within the current session.
+- POST /api/review/finalize: exact current review ID, digest, confirmation and runtime. No arbitrary instructions. Creates a case in the internal inbox atomically with the receipt. Returns an idempotent result within the current session.
 - GET /api/evidence/:id: current session's receipt, with checksum verification.
 
 The demo limits metered operations and stores session state in process memory, so restart clears authorization and replay state. Receipt files are scoped to the visitor session, with persistence determined by deployment storage. Checksums detect accidental corruption, not malicious rewriting. Production adoption requires verified enterprise policy/facts, organizational identity and delegation, durable multi-instance storage, retention controls, and integration with authoritative business systems.

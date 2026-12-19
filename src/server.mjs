@@ -7,7 +7,7 @@ import {join} from 'node:path';
 import {visitor,allow} from './visitor.mjs';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
-import {record,retrieve} from './evidence.mjs';
+import {record,retrieve,listReviewCases} from './evidence.mjs';
 import {interpret} from './cognitive.mjs';
 import {execute} from './engine.mjs';
 import {terminal3Status} from './terminal3-status.mjs';
@@ -19,7 +19,9 @@ createServer(async(req,res)=>{
  if(req.method==='GET'&&req.url==='/'){res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(page);}
  res.setHeader('Content-Type','application/json');
  if(!['GET','POST'].includes(req.method)){res.statusCode=405;return res.end('{}');}
- if(req.headers['sec-fetch-site']==='cross-site'||(req.method==='POST'&&req.headers.origin&&req.headers.origin!==process.env.PUBLIC_ORIGIN&&req.headers.origin!=='https://'+req.headers.host)){res.statusCode=403;return res.end('{"error":"Cross-origin request refused"}');}
+ const origin=req.headers.origin,host=req.headers.host||'';
+ const localOrigin=process.env.NODE_ENV!=='production'&&/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host)?'http://'+host:null;
+ if(req.headers['sec-fetch-site']==='cross-site'||(req.method==='POST'&&origin&&origin!==process.env.PUBLIC_ORIGIN&&origin!=='https://'+host&&origin!==localOrigin)){res.statusCode=403;return res.end('{"error":"Cross-origin request refused"}');}
  const session=visitor(req.headers.cookie);
  if(!session){res.statusCode=429;return res.end('{"error":"Visitor capacity reached; try later"}');}
  if(session.fresh)res.setHeader('Set-Cookie','intentsync='+session.id+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=3600');
@@ -32,6 +34,7 @@ createServer(async(req,res)=>{
  return res.end(JSON.stringify(report));
  }
  const evidenceDir=join(process.env.EVIDENCE_DIR||'data/evidence',identity);
+ if(req.method==='GET'&&req.url==='/api/review/cases'){try{return res.end(JSON.stringify({cases:await listReviewCases(evidenceDir)}));}catch{res.statusCode=503;return res.end('{"error":"Case ledger unavailable"}');}}
  if(req.method==='GET'&&req.url.startsWith('/api/evidence/')){try{return res.end(JSON.stringify(await retrieve(req.url.slice(14),evidenceDir)));}catch{res.statusCode=404;return res.end(JSON.stringify({error:'Receipt unavailable or invalid'}));}}
  if(req.method!=='POST'||!['/api/execute','/api/intent','/api/payment-review','/api/reason','/api/clarify','/api/review/finalize'].includes(req.url)){res.statusCode=404;return res.end('{"error":"Not found"}');}
  if(!allow(session.state,['/api/intent','/api/reason'].includes(req.url)?'ai':'local')){res.statusCode=429;return res.end('{"error":"Execution limit reached"}');}

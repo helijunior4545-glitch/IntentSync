@@ -20,7 +20,7 @@ test('all three local decisions complete without transfer or queue update',async
   for(const [extra,route] of [[{},'queue_for_finance_review'],[{amountCents:300},'escalate_exception'],[{invoiceVerified:false},'reject_request']]){
    const w=newReview(extra);const result=await finalizeReview(w,confirm(w),{dir,env:{}});
    assert.equal(result.status,'completed');assert.equal(result.receipt.outcome.route,route);
-   assert.equal(result.receipt.paymentExecuted,false);assert.equal(result.receipt.externalQueueUpdated,false);assert.equal(result.receipt.confidential,false);
+   assert.equal(result.receipt.paymentExecuted,false);assert.equal(result.receipt.externalQueueUpdated,false);assert.equal(result.receipt.internalCaseRecorded,true);assert.equal(result.receipt.confidential,false);
    assert.deepEqual(await retrieve(result.receipt.id,dir),result.receipt);
    assert.equal((await finalizeReview(w,confirm(w),{dir,env:{}})).receipt.id,result.receipt.id);
   }
