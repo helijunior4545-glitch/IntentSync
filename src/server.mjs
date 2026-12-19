@@ -1,3 +1,4 @@
+import {clarify} from './conversation.mjs';
 import {reason} from './intent-compiler.mjs';
 import {compilePayment} from './payment-policy.mjs';
 import {join} from 'node:path';
@@ -29,14 +30,15 @@ createServer(async(req,res)=>{
  }
  const evidenceDir=join(process.env.EVIDENCE_DIR||'data/evidence',identity);
  if(req.method==='GET'&&req.url.startsWith('/api/evidence/')){try{return res.end(JSON.stringify(await retrieve(req.url.slice(14),evidenceDir)));}catch{res.statusCode=404;return res.end(JSON.stringify({error:'Receipt unavailable or invalid'}));}}
- if(req.method!=='POST'||!['/api/execute','/api/intent','/api/payment-review','/api/reason'].includes(req.url)){res.statusCode=404;return res.end('{"error":"Not found"}');}
+ if(req.method!=='POST'||!['/api/execute','/api/intent','/api/payment-review','/api/reason','/api/clarify'].includes(req.url)){res.statusCode=404;return res.end('{"error":"Not found"}');}
  if(!allow(session.state,['/api/intent','/api/reason'].includes(req.url)?'ai':'local')){res.statusCode=429;return res.end('{"error":"Execution limit reached"}');}
  try {
  if(req.headers['content-type']!=='application/json')throw Error();
  let chunks=[],size=0;
  for await(const chunk of req){size+=chunk.length;if(size>65536){res.statusCode=413;res.end('{"error":"Payload too large"}');return;}chunks.push(chunk);}
  const payload=JSON.parse(Buffer.concat(chunks).toString('utf8'));
- if(req.url==='/api/reason'){if(!payload||Object.keys(payload).join(',')!=='intent')throw Error();return res.end(JSON.stringify(await reason(payload.intent)));}
+ if(req.url==='/api/reason'){if(!payload||Object.keys(payload).join(',')!=='intent')throw Error();session.state.pendingIntent=null;const result=await reason(payload.intent);session.state.pendingIntent=result.state==='clarification_required'?result:null;return res.end(JSON.stringify(result));}
+ if(req.url==='/api/clarify'){const result=clarify(session.state.pendingIntent,payload);session.state.pendingIntent=result.state==='clarification_required'?result:null;return res.end(JSON.stringify(result));}
  if(req.url==='/api/payment-review')return res.end(JSON.stringify(compilePayment(payload)));
  if(req.url==='/api/intent'){
  if(!payload||typeof payload.intent!=='string'||Object.keys(payload).length!==1)throw Error();

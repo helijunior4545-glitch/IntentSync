@@ -5,7 +5,7 @@ export function compileIntent(raw){
  if(raw.operation==='unsupported')return {state:'unsupported',executionAuthorized:false};
  if(raw.operation!=='payment_review'||!raw.facts||typeof raw.facts!=='object'||Array.isArray(raw.facts)||Object.keys(raw.facts).some(k=>!Object.hasOwn(fields,k)))throw Error('Invalid operation');
  const missing=Object.keys(fields).filter(k=>raw.facts[k]==null);
- if(missing.length)return {state:'clarification_required',questions:missing.map(field=>({field,question:fields[field]})),executionAuthorized:false};
+ if(missing.length)return {state:'clarification_required',facts:Object.fromEntries(Object.keys(fields).filter(k=>raw.facts[k]!=null).map(k=>[k,raw.facts[k]])),questions:missing.map(field=>({field,question:fields[field]})),executionAuthorized:false};
  return {state:'preview_ready',plan:compilePayment(raw.facts),executionAuthorized:false};
 }
 export async function reason(intent,{key=process.env.OPENAI_API_KEY,model=process.env.OPENAI_MODEL,request=fetch}={}){
