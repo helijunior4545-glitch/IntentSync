@@ -9,5 +9,8 @@
   "scripts": {
     "start": "node src/server.mjs",
     "test": "node --test"
+  },
+  "dependencies": {
+    "@terminal3/t3n-sdk": "5.15.2"
   }
 }

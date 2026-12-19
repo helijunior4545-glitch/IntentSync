@@ -29,6 +29,7 @@ jobs:
           test "$(docker image inspect --format '{{.Config.User}}' "$IMAGE:$GITHUB_SHA")" = 10001:10001
           test "$(docker image inspect --format '{{len .Config.OnBuild}}' "$IMAGE:$GITHUB_SHA")" = 0
           test "$(docker image inspect --format '{{len .Config.Volumes}}' "$IMAGE:$GITHUB_SHA")" = 0
+          docker run --rm --read-only --network none --cap-drop ALL --security-opt no-new-privileges "$IMAGE:$GITHUB_SHA" node scripts/t3-sdk-check.mjs
           trap 'docker rm -f intentsync-ci >/dev/null 2>&1 || true' EXIT
           docker run -d --name intentsync-ci --read-only --tmpfs /app/data:rw,nosuid,noexec,uid=10001,gid=10001 --cap-drop ALL --security-opt no-new-privileges -p 127.0.0.1:3000:3000 "$IMAGE:$GITHUB_SHA"
           curl --retry 25 --retry-connrefused --retry-all-errors --retry-delay 1 --max-time 5 -fsS http://127.0.0.1:3000/health

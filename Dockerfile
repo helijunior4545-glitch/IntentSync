@@ -3,6 +3,8 @@ ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 EVIDENCE_DIR=/app/data/evidence
 WORKDIR /app
 RUN groupadd --gid 10001 studio && useradd --uid 10001 --gid 10001 --no-create-home studio && mkdir -p /app/data && chown 10001:10001 /app/data
 COPY --chown=10001:10001 package.json ./
+RUN npm install --omit=dev --ignore-scripts --no-audit --no-fund && npm cache clean --force
+COPY --chown=10001:10001 scripts/t3-sdk-check.mjs ./scripts/t3-sdk-check.mjs
 COPY --chown=10001:10001 src/ ./src/
 COPY --chown=10001:10001 public/ ./public/
 USER 10001:10001
