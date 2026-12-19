@@ -1,0 +1,5 @@
+# Market-backed product direction
+
+Sources: https://terminal3.io/products/agent-command ; https://www.tcs.com/what-we-do/industries/high-tech/white-paper/future-procurement-agentic-ai-autonomous-intelligence ; https://www.thehackettgroup.com/insights/agentic-ai-and-procurement-part-3-what-agentic-ai-can-actually-do/ .
+
+Prioritize confidential procurement and invoice exception resolution, then policy-bound travel and protected data operations. Existing enterprise systems remain authoritative. The agent compiles a typed intent; trusted systems supply facts and policies; Terminal 3 provides verified identity and protected execution where supported. Human authorization must bind the exact plan and scope. Current demo is a local preview only; no signed intent, verified enterprise facts, confidential execution or real payment. Measure completion time, clarification count, policy violations prevented, and verified successful executions against a manual baseline. Do not claim measured improvement until tested.

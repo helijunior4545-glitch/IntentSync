@@ -1,3 +1,4 @@
+import {executionReadiness} from './execution-readiness.mjs';
 import {clarify} from './conversation.mjs';
 import {reason} from './intent-compiler.mjs';
 import {compilePayment} from './payment-policy.mjs';
@@ -37,8 +38,8 @@ createServer(async(req,res)=>{
  let chunks=[],size=0;
  for await(const chunk of req){size+=chunk.length;if(size>65536){res.statusCode=413;res.end('{"error":"Payload too large"}');return;}chunks.push(chunk);}
  const payload=JSON.parse(Buffer.concat(chunks).toString('utf8'));
- if(req.url==='/api/reason'){if(!payload||Object.keys(payload).join(',')!=='intent')throw Error();session.state.pendingIntent=null;const result=await reason(payload.intent);session.state.pendingIntent=result.state==='clarification_required'?result:null;return res.end(JSON.stringify(result));}
- if(req.url==='/api/clarify'){const result=clarify(session.state.pendingIntent,payload);session.state.pendingIntent=result.state==='clarification_required'?result:null;return res.end(JSON.stringify(result));}
+ if(req.url==='/api/reason'){if(!payload||Object.keys(payload).join(',')!=='intent')throw Error();session.state.pendingIntent=null;const result=await reason(payload.intent);if(result.plan)result.readiness=executionReadiness(result.plan);session.state.pendingIntent=result.state==='clarification_required'?result:null;return res.end(JSON.stringify(result));}
+ if(req.url==='/api/clarify'){const result=clarify(session.state.pendingIntent,payload);if(result.plan)result.readiness=executionReadiness(result.plan);session.state.pendingIntent=result.state==='clarification_required'?result:null;return res.end(JSON.stringify(result));}
  if(req.url==='/api/payment-review')return res.end(JSON.stringify(compilePayment(payload)));
  if(req.url==='/api/intent'){
  if(!payload||typeof payload.intent!=='string'||Object.keys(payload).length!==1)throw Error();
