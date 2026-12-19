@@ -1,0 +1,45 @@
+name: LojasNova Studio web
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+  statuses: write
+jobs:
+  build-test-publish:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node --test
+      - name: Build and verify ARM64
+        run: |
+          set -euo pipefail
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}-studio-web"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+          docker build --pull -t "$IMAGE:$GITHUB_SHA" .
+          test "$(docker image inspect --format '{{.Architecture}}' "$IMAGE:$GITHUB_SHA")" = arm64
+          test "$(docker image inspect --format '{{.Config.User}}' "$IMAGE:$GITHUB_SHA")" = 10001:10001
+          test "$(docker image inspect --format '{{len .Config.OnBuild}}' "$IMAGE:$GITHUB_SHA")" = 0
+          test "$(docker image inspect --format '{{len .Config.Volumes}}' "$IMAGE:$GITHUB_SHA")" = 0
+          trap 'docker rm -f intentsync-ci >/dev/null 2>&1 || true' EXIT
+          docker run -d --name intentsync-ci --read-only --tmpfs /app/data:rw,nosuid,noexec,uid=10001,gid=10001 --cap-drop ALL --security-opt no-new-privileges -p 127.0.0.1:3000:3000 "$IMAGE:$GITHUB_SHA"
+          curl --retry 25 --retry-connrefused --retry-all-errors --retry-delay 1 --max-time 5 -fsS http://127.0.0.1:3000/health
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:3000/api/execute)" = 401
+      - name: Publish tested ARM64 digest and commit status
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:$GITHUB_SHA"
+          DIGEST="$(docker image inspect "$IMAGE:$GITHUB_SHA" --format '{{range .RepoDigests}}{{println .}}{{end}}' | grep -F "$IMAGE@sha256:" | head -n1)"
+          [[ "$DIGEST" =~ @sha256:[a-f0-9]{64}$ ]]
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f state=success -f context=lojasnova/studio-web -f target_url="https://$DIGEST" -f description="Verified ARM64 OCI runtime"
