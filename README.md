@@ -2,8 +2,6 @@
 
 Human Intent. Machine Precision.
 
-Independent confidential intent execution platform. Foundation only: no AI or Terminal 3 integration yet.
+Local development workspace for deterministic SHA-256 execution, optional OpenAI intent interpretation, and per-identity receipts. Terminal 3 is not integrated. Do not enter sensitive data or expose publicly.
 
-Run `node --test` with Node 22 or newer. Run `node src/server.mjs` and open http://localhost:3000. The local workspace executes SHA-256 hashing of user-supplied text; do not enter confidential data. No authentication or confidential runtime is implemented. Do not expose publicly.
-
-AI will propose plans; deterministic code validates and executes authorized operations. Fail closed, verify outcomes, avoid fabricated metrics, and reuse validated workflows only under unchanged permissions. Mobile-first, no landing page, no dependency on LojasNova.
+Node 22+: run `node --test`. Configure `INTENTSYNC_TOKENS` as a JSON object mapping unique workspace IDs to independently generated random tokens (at least 32 characters). Generate each token with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`. Export the configuration privately in your shell; never commit it. Set OPENAI_API_KEY and OPENAI_MODEL for optional AI mode. Run `node src/server.mjs` and open http://localhost:3000. Enter the workspace token in the form. Receipts are isolated by identity; old unscoped receipts are not exposed. Checksums are not signatures. No live integration or test results have been verified yet.
