@@ -5,6 +5,7 @@ import {readFile} from 'node:fs/promises';
 import {record,retrieve} from './evidence.mjs';
 import {interpret} from './cognitive.mjs';
 import {execute} from './engine.mjs';
+import {terminal3Status} from './terminal3-status.mjs';
 const page=await readFile(new URL('../public/index.html',import.meta.url));
 createServer(async(req,res)=>{
  res.setHeader('X-Content-Type-Options','nosniff');
@@ -14,6 +15,11 @@ createServer(async(req,res)=>{
  res.setHeader('Content-Type','application/json');
  let identity;try{identity=authenticate(req.headers.authorization);}catch{res.statusCode=503;return res.end(JSON.stringify({error:'Authentication configuration invalid'}));}
  if(!identity){res.statusCode=401;return res.end(JSON.stringify({error:'Authentication required'}));}
+ if(req.method==='GET'&&req.url==='/api/terminal3/status'){
+ const report=await terminal3Status();
+ res.statusCode=report.authenticated?200:503;
+ return res.end(JSON.stringify(report));
+ }
  const evidenceDir=join(process.env.EVIDENCE_DIR||'data/evidence',identity);
  if(req.method==='GET'&&req.url.startsWith('/api/evidence/')){try{return res.end(JSON.stringify(await retrieve(req.url.slice(14),evidenceDir)));}catch{res.statusCode=404;return res.end(JSON.stringify({error:'Receipt unavailable or invalid'}));}}
  if(req.method!=='POST'||!['/api/execute','/api/intent'].includes(req.url)){res.statusCode=404;return res.end('{"error":"Not found"}');}
