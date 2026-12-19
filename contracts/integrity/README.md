@@ -1,0 +1,3 @@
+# Integrity component
+
+Original Rust/WIT component returning only a boolean match against an expected SHA-256 digest. Maximum input 64 KiB. Build: `rustup target add wasm32-wasip2`, then `cargo build --release --target wasm32-wasip2` in this directory. Run `cargo test` for native tests. This standalone component has not been compiled or validated against the Terminal 3 host ABI. The WIT world is provisional; do not register it until the official contract interface is confirmed. No confidential execution is claimed. The caller must supply input directly to the confidential runtime, not the AI provider.
