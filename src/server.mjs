@@ -21,8 +21,7 @@ createServer(async(req,res)=>{
  const identity=session.id;
  if(req.method==='GET'&&req.url==='/api/terminal3/status'){
  if(!allow(session.state,'checks')){res.statusCode=429;return res.end('{"error":"Sandbox check limit reached"}');}
- const report=await terminal3Status();
- delete report.available;
+ const {available,...report}=await terminal3Status();
  res.statusCode=report.authenticated?200:503;
  return res.end(JSON.stringify(report));
  }

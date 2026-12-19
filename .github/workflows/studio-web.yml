@@ -33,7 +33,8 @@ jobs:
           trap 'docker rm -f intentsync-ci >/dev/null 2>&1 || true' EXIT
           docker run -d --name intentsync-ci --read-only --tmpfs /app/data:rw,nosuid,noexec,uid=10001,gid=10001 --cap-drop ALL --security-opt no-new-privileges -p 127.0.0.1:3000:3000 "$IMAGE:$GITHUB_SHA"
           curl --retry 25 --retry-connrefused --retry-all-errors --retry-delay 1 --max-time 5 -fsS http://127.0.0.1:3000/health
-          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:3000/api/execute)" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:3000/api/execute)" = 400
+          curl -fsS -H 'Content-Type: application/json' -d '{"operation":"sha256","text":"hello"}' http://127.0.0.1:3000/api/execute | grep -q '2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824'
       - name: Publish tested ARM64 digest and commit status
         env:
           GH_TOKEN: ${{ github.token }}
