@@ -1,3 +1,5 @@
+import {join} from 'node:path';
+import {authenticate} from './auth.mjs';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {record,retrieve} from './evidence.mjs';
@@ -9,7 +11,10 @@ createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store');
  if(req.method==='GET'&&req.url==='/'){res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(page);}
  res.setHeader('Content-Type','application/json');
- if(req.method==='GET'&&req.url.startsWith('/api/evidence/')){try{return res.end(JSON.stringify(await retrieve(req.url.slice(14))));}catch{res.statusCode=404;return res.end(JSON.stringify({error:'Receipt unavailable or invalid'}));}}
+ let identity;try{identity=authenticate(req.headers.authorization);}catch{res.statusCode=503;return res.end(JSON.stringify({error:'Authentication configuration invalid'}));}
+ if(!identity){res.statusCode=401;return res.end(JSON.stringify({error:'Authentication required'}));}
+ const evidenceDir=join(process.env.EVIDENCE_DIR||'data/evidence',identity);
+ if(req.method==='GET'&&req.url.startsWith('/api/evidence/')){try{return res.end(JSON.stringify(await retrieve(req.url.slice(14),evidenceDir)));}catch{res.statusCode=404;return res.end(JSON.stringify({error:'Receipt unavailable or invalid'}));}}
  if(req.method!=='POST'||!['/api/execute','/api/intent'].includes(req.url)){res.statusCode=404;return res.end('{"error":"Not found"}');}
  try {
  if(req.headers['content-type']!=='application/json')throw Error();
@@ -19,9 +24,9 @@ createServer(async(req,res)=>{
  if(req.url==='/api/intent'){
  if(!payload||typeof payload.intent!=='string'||Object.keys(payload).length!==1)throw Error();
  if(!process.env.OPENAI_API_KEY||!process.env.OPENAI_MODEL){res.statusCode=503;return res.end(JSON.stringify({error:'AI provider not configured'}));}
- try{const {result}=await interpret(payload.intent);return res.end(JSON.stringify({result,receipt:await record(result,'ai')}));}catch{res.statusCode=422;return res.end(JSON.stringify({error:'Intent could not be executed safely'}));}
+ try{const {result}=await interpret(payload.intent);return res.end(JSON.stringify({result,receipt:await record(result,'ai',evidenceDir)}));}catch{res.statusCode=422;return res.end(JSON.stringify({error:'Intent could not be executed safely'}));}
  }
  const result=execute(payload);
- res.end(JSON.stringify({result,receipt:await record(result,'direct')}));
+ res.end(JSON.stringify({result,receipt:await record(result,'direct',evidenceDir)}));
  }catch{res.statusCode=400;res.end('{"error":"Invalid or unsupported plan"}');}
 }).listen(3000,'127.0.0.1');
