@@ -7,6 +7,8 @@ RUN npm install --omit=dev --ignore-scripts --no-audit --no-fund && npm cache cl
 COPY --chown=10001:10001 scripts/ ./scripts/
 COPY --chown=10001:10001 src/ ./src/
 COPY --chown=10001:10001 public/ ./public/
+COPY --chown=10001:10001 contracts/release/ ./contracts/release/
+RUN node scripts/t3-register-bundled.mjs
 USER 10001:10001
 EXPOSE 3000
 CMD ["node","src/server.mjs"]

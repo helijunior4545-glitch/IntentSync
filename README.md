@@ -14,10 +14,8 @@ The sandbox service key is server-only. Set `T3N_API_KEY` privately; inspect Dev
 
 The Rust component exports `verify` (SHA-256 verification) and `review` (independent payment policy evaluation). The latter returns a correlated decision and recommended route, not a payment or an externally persisted queue item.
 
-1. Download the verified `integrity-<commit>` Actions artifact from the Confidential contract validation workflow. Extract locally and verify `sha256sum -c SHA256SUMS`.
-2. On a trusted operator machine with the repository, Node dependencies and the sandbox tenant key already in the environment, run:
-   `node scripts/t3-register.mjs /absolute/path/intentsync_integrity.wasm <sha256-from-verified-artifact> 0.2.0 register:0.2.0:<sha256-from-verified-artifact>`
-   This is a one-time metered tenant operation, not a public route. Save the returned contract ID and name; reconcile before retrying an uncertain result. The tenant must already be provisioned by Terminal 3.
+1. Open a terminal in the deployed application container. The OCI image includes the exact component built and validated by GitHub Actions run 50545669467, with its source commit and SHA-256 pinned in `contracts/release/manifest.json`. Run `node scripts/t3-register-bundled.mjs` to verify it locally without using credits.
+2. Once the service key is configured and the tenant has been provisioned, execute `node scripts/t3-register-bundled.mjs --register=0.2.0`. This is a one-time metered tenant operation, not a public route. Save the returned contract ID and name; reconcile before retrying an uncertain result. The key remains in the server environment. No additional manual artifact upload is required.
 3. Only after registration succeeds, set `T3N_REVIEW_VERSION=0.2.0` in the server secrets/environment and redeploy. The server derives the contract name from the authenticated service DID; the browser cannot select another contract/function.
 4. Compile a synthetic review and choose **Confirm in Terminal 3**. The server compares the returned review ID, digest, decision and route to its own plan. Errors fail closed without local fallback or automatic retries. Use the receipt and Terminal 3 activity log to validate the live call. The currently pinned SDK's live response has not yet been verified against the deployed sandbox.
 5. Check the local route separately; it never marks a Terminal 3 contract as executed.

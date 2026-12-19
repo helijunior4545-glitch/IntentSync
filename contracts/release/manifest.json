@@ -1,0 +1,9 @@
+{
+ "contract": "intentsync-integrity",
+ "version": "0.2.0",
+ "file": "intentsync_integrity.wasm",
+ "sha256": "d560566c0ac3035ea86927c52daab7bec0ced77c1f88f25cb057f6117242f926",
+ "sourceCommit": "1e96f5305f7f3b22c46896ab4a613bccd8297d57",
+ "validationRunId": 50545669467,
+ "artifactId": 17332648787
+}
