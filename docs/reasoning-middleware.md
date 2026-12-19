@@ -1,0 +1,4 @@
+# Reasoning middleware direction
+Human intent -> clarification -> typed plan -> policy evaluation -> approval -> execution -> evidence.
+Market references: https://learn.microsoft.com/en-us/microsoft-copilot-studio/guidance/agent-design-canvas-framework ; https://camunda.com/orchestrate/agents/ ; https://docs.temporal.io/ai .
+First vertical: payment request review. Current implementation evaluates visitor-supplied facts and policy locally; no real invoice/vendor verification, approval, transfer, AI compilation of payments, or confidential execution. Next: typed AI extraction with missing-field questions, server-owned versioned policies, immutable review and approval, Terminal 3 verified runtime, persistent workflow state, enterprise identities and connector permissions. Public demo must remain isolated from enterprise data. Never send confidential input to external LLM without explicit policy authorization.
