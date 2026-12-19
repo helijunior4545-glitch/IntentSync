@@ -6,8 +6,17 @@ fn verify_bytes(input:&[u8],expected:&[u8])->Result<bool,String>{
  let digest=Sha256::digest(input);
  Ok(digest.iter().zip(expected).fold(0u8,|acc,(a,b)|acc|(*a^*b))==0)
 }
-impl Guest for Integrity {
- fn verify(input:Vec<u8>,expected:Vec<u8>)->Result<bool,String>{verify_bytes(&input,&expected)}
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct VerifyInput { input: Vec<u8>, expected: Vec<u8> }
+impl exports::intentsync::integrity::contracts::Guest for Integrity {
+ fn verify(req:exports::intentsync::integrity::contracts::GenericInput)->Result<Vec<u8>,String>{
+ let raw=req.input.ok_or("Missing input")?;
+ if raw.len()>524288{return Err("Input envelope too large".into());}
+ let args:VerifyInput=serde_json::from_slice(&raw).map_err(|_|"Invalid JSON input")?;
+ let valid=verify_bytes(&args.input,&args.expected)?;
+ serde_json::to_vec(&serde_json::json!({"valid":valid})).map_err(|_|"Encoding failed".into())
+ }
 }
 export!(Integrity);
 #[cfg(test)]

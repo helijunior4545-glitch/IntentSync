@@ -1,4 +1,10 @@
 package intentsync:integrity;
-world integrity {
-  export verify: func(input: list<u8>, expected: list<u8>) -> result<bool, string>;
+interface contracts {
+ record generic-input {
+  input: option<list<u8>>,
+  user-profile: option<list<u8>>,
+  context: option<list<u8>>,
+ }
+ verify: func(req: generic-input) -> result<list<u8>, string>;
 }
+world integrity { export contracts; }
