@@ -160,6 +160,27 @@ The email challenge expires after ten minutes, with at most three code attempts;
 
 All paths report `countsTowardAdoption:false` and `realDataAllowed:false`. A verified owner session or member grant is not evidence of organisation authorization, independent ACL verification, successful delegated execution, or real user traction. If first-party client enrollment or attested TLS is unavailable, continue with the existing owner-controlled CLI on the owner's device. No real customer information should be submitted through either path.
 
+## Workspace experience
+
+IntentSync uses an original compact interface for reviewing synthetic payment intent, with a five-destination mobile navigation bar and a two-column work surface on larger screens. It is an independent application integrating Terminal 3, not a Terminal 3 product or reproduction of its interface.
+
+- **Preview sample** compiles a deterministic fictional request against the current workspace policy (no AI service call and no receipt yet). The user must confirm the exact plan separately.
+- Review, case inbox, evidence, trust and workspace settings have shareable view fragments; no identity, access key or record identifier is placed in the URL.
+- The one-time workspace recovery key is protected against accidental in-app navigation until acknowledged.
+- Trust indicators distinguish service identity, data owner, member authorization and actual delegated execution. No mock adoption is counted.
+- The responsive UI is tested at 1440, 390 and 320 CSS pixels, with real local HTTP request compilation, confirmation, evidence retrieval and workspace recovery. The Studio OCI image is built only after the browser-check job passes.
+
+For a local browser check (isolated synthetic database, no credentials or live provider calls):
+
+```sh
+npm ci --ignore-scripts
+python -m pip install playwright==1.51.0
+python -m playwright install chromium
+python scripts/ui-smoke.py
+```
+
+Set `UI_SCREENSHOT_DIR` to a local directory to capture review, case and trust screens using fictional fixtures.
+
 ## API lifecycle
 
 - POST /api/reason: compile explicit payment-review facts via AI.

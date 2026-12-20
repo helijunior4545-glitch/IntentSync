@@ -1,0 +1,216 @@
+"""Real Chromium UI checks against a fresh, credential-free IntentSync instance.
+
+Run with: python -m pip install playwright==1.51.0
+          python -m playwright install chromium
+          python scripts/ui-smoke.py
+No live Terminal 3 or OpenAI calls, payments, or production data.
+"""
+from contextlib import contextmanager
+from pathlib import Path
+import os
+import socket
+import subprocess
+import tempfile
+import time
+import urllib.request
+
+from playwright.sync_api import sync_playwright, expect
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+@contextmanager
+def runtime():
+    with tempfile.TemporaryDirectory(prefix="intentsync-ui-") as directory:
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            port = sock.getsockname()[1]
+        origin = f"http://127.0.0.1:{port}"
+        env = {
+            k: v for k, v in os.environ.items()
+            if not k.startswith(("T3N_", "OPENAI_", "INTENTSYNC_"))
+            and k not in {"DATABASE_URL", "WORKSPACE_DB_PATH", "PUBLIC_ORIGIN"}
+        }
+        env.update(NODE_ENV="test", HOST="127.0.0.1", PORT=str(port),
+                   EVIDENCE_DIR=directory, T3N_OWNER_AUTH_ENABLED="0")
+        with open(Path(directory) / "server.log", "w+") as log:
+            child = subprocess.Popen(["node", "src/server.mjs"], cwd=ROOT,
+                                     env=env, stdout=log, stderr=log)
+            try:
+                for _ in range(100):
+                    if child.poll() is not None:
+                        log.seek(0)
+                        raise RuntimeError(log.read())
+                    try:
+                        with urllib.request.urlopen(origin + "/health", timeout=1) as resp:
+                            if resp.status == 200:
+                                break
+                    except OSError:
+                        time.sleep(.1)
+                else:
+                    raise RuntimeError("HTTP runtime did not start")
+                yield origin
+            finally:
+                child.terminate()
+                try:
+                    child.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    child.kill()
+                    child.wait()
+
+
+def wait_ready(page):
+    expect(page.locator("#main")).to_have_attribute("aria-busy", "false", timeout=15000)
+
+
+def no_overflow(page, label):
+    width, scroll_width = page.evaluate(
+        "[document.documentElement.clientWidth, document.documentElement.scrollWidth]"
+    )
+    assert scroll_width <= width + 1, f"{label}: horizontal overflow {scroll_width}>{width}"
+
+
+def nav(page, view):
+    page.locator(f'nav button[data-view="{view}"]').click()
+    expect(page.locator(f"#view-{view}")).to_be_visible()
+    expect(page.locator(f'nav button[data-view="{view}"]')).to_have_attribute("aria-current", "page")
+
+
+def receipt_count(page):
+    return page.evaluate("fetch('/api/review/cases').then(r=>r.json()).then(r=>r.cases.length)")
+
+
+def run(browser, origin, width, height, touch, screenshot_dir=None):
+    context = browser.new_context(viewport={"width": width, "height": height},
+                                  has_touch=touch, device_scale_factor=1)
+    page = context.new_page()
+    page.set_default_timeout(10000)
+    errors, external_requests = [], []
+    page.on("pageerror", lambda err: errors.append(str(err)))
+    def no_external(route):
+        if route.request.url.startswith(origin + "/"):
+            route.continue_()
+        else:
+            external_requests.append(route.request.url)
+            route.abort()
+    page.route("**/*", no_external)
+    page.goto(origin)
+    wait_ready(page)
+    expect(page.locator("#view-review")).to_be_visible()
+    no_overflow(page, "review")
+    assert page.locator(".topbar").bounding_box()["height"] <= 60
+    assert receipt_count(page) == 0
+    if touch:
+        for view in ["review", "cases", "evidence", "trust", "settings"]:
+            assert page.locator(f'nav button[data-view="{view}"]').bounding_box()["height"] >= 44
+        # Navigation must fit the viewport without horizontal clipping.
+        last = page.locator('nav button[data-view="settings"]').bounding_box()
+        assert last["x"] + last["width"] <= width
+    # Keyboard navigation for accessible tabs.
+    page.locator("#tab-intent").focus()
+    page.keyboard.press("ArrowRight")
+    expect(page.locator("#tab-structured")).to_have_attribute("aria-selected", "true")
+    page.keyboard.press("ArrowLeft")
+    expect(page.locator("#tab-intent")).to_have_attribute("aria-selected", "true")
+    # A direct synthetic sample goes through the actual compiler but cannot record anything.
+    page.locator("#sample-preview").click()
+    expect(page.locator("#review-status")).to_have_text("Awaiting confirmation")
+    expect(page.locator("#review")).to_contain_text("Exception review required")
+    wait_ready(page)
+    assert receipt_count(page) == 0
+    no_overflow(page, "compiled sample")
+    if screenshot_dir:
+        page.evaluate("window.scrollTo(0,0)")
+        page.screenshot(path=str(screenshot_dir / f"review-{width}.png"))
+    page.get_by_role("button", name="Confirm local review").click()
+    expect(page.locator("#review-status")).to_have_text("Recorded")
+    wait_ready(page)
+    assert receipt_count(page) == 1
+    nav(page, "cases")
+    expect(page.locator("#cases")).to_contain_text("Exception pending")
+    no_overflow(page, "cases")
+    if screenshot_dir:
+        page.screenshot(path=str(screenshot_dir / f"cases-{width}.png"))
+    page.locator("#cases tbody button").click()
+    expect(page.locator("#view-evidence")).to_be_visible()
+    expect(page.locator("#evidence")).to_contain_text("Money transferred")
+    expect(page.locator("#evidence")).to_contain_text("Local deterministic")
+    expect(page.locator("#receipts [aria-current=true]")).to_have_count(1)
+    wait_ready(page)
+    no_overflow(page, "evidence")
+    # Back/forward preserves a safe view fragment; no secret is encoded in the URL.
+    page.go_back()
+    expect(page.locator("#view-cases")).to_be_visible()
+    page.go_forward()
+    expect(page.locator("#view-evidence")).to_be_visible()
+    nav(page, "trust")
+    expect(page.locator("#owner-state")).to_have_text("Not enabled")
+    expect(page.locator("#gate-owner")).to_have_text("Not enabled")
+    expect(page.locator("#gate-execution")).to_have_text("Not verified")
+    assert not page.locator("#owner-login").is_visible()
+    page.locator("#integration-check").click()
+    expect(page.locator("#integration-state")).to_have_text("not configured")
+    wait_ready(page)
+    no_overflow(page, "trust")
+    if screenshot_dir:
+        page.screenshot(path=str(screenshot_dir / f"trust-{width}.png"))
+    # Workspace creation and recovery, including protection of the one-time key.
+    nav(page, "settings")
+    page.locator('#create-form input[name="name"]').fill(f"UI test {width}")
+    page.locator('#create-form input[name="limit"]').fill("250000")
+    page.locator("#create-form button").click()
+    expect(page.locator("#created-key")).to_be_visible()
+    wait_ready(page)
+    key = page.locator("#access-key").text_content()
+    assert key.startswith("isw_") and len(key) == 68
+    assert page.locator("#leave-workspace").is_disabled()
+    page.locator('nav button[data-view="review"]').click()
+    expect(page.locator("#view-settings")).to_be_visible()
+    expect(page.locator("#app-alert")).to_contain_text("Save your workspace access key")
+    page.locator("#hide-key").click()
+    expect(page.locator("#created-key")).not_to_be_visible()
+    expect(page.locator("#workspace-next")).to_be_visible()
+    assert page.locator("#access-key").text_content() == ""
+    no_overflow(page, "workspace")
+    page.locator('#workspace-next button[data-view="review"]').click()
+    expect(page.locator("#view-review")).to_be_visible()
+    page.locator("#sample-preview").click()
+    expect(page.locator("#review")).to_contain_text("$2,500.00")
+    expect(page.locator("#review")).to_contain_text("$3,000.00")
+    wait_ready(page)
+    assert receipt_count(page) == 0  # guest receipt not carried into workspace
+    nav(page, "settings")
+    page.locator("#leave-workspace").click()
+    wait_ready(page)
+    page.locator('#restore-form input[name="accessKey"]').fill(key)
+    page.locator("#restore-form button").click()
+    expect(page.locator("#view-review")).to_be_visible()
+    wait_ready(page)
+    expect(page.locator("#policy-caption")).to_contain_text("Workspace policy")
+    assert receipt_count(page) == 0
+    assert not errors, errors
+    assert not external_requests, external_requests
+    context.close()
+    print(f"PASS {width}x{height}: review, confirmation, receipts, navigation, trust, key recovery; no overflow or external requests")
+
+
+def main():
+    screenshot_dir = os.environ.get("UI_SCREENSHOT_DIR")
+    if screenshot_dir:
+        screenshot_dir = Path(screenshot_dir)
+        screenshot_dir.mkdir(parents=True, exist_ok=True)
+    with runtime() as origin, sync_playwright() as p:
+        launch = {"headless": True, "args": ["--no-sandbox"]}
+        if os.environ.get("UI_CHROMIUM_EXECUTABLE"):
+            launch["executable_path"] = os.environ["UI_CHROMIUM_EXECUTABLE"]
+        browser = p.chromium.launch(**launch)
+        try:
+            for width, height, touch in [(1440, 900, False), (390, 844, True), (320, 720, True)]:
+                run(browser, origin, width, height, touch, screenshot_dir)
+        finally:
+            browser.close()
+
+
+if __name__ == "__main__":
+    main()

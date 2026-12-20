@@ -1,44 +1,149 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>IntentSync — Review workspace</title><link rel="stylesheet" href="/workspace.css"><script type="module" src="/workspace.js"></script></head>
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width,initial-scale=1">
+ <meta name="color-scheme" content="dark">
+ <meta name="theme-color" content="#101820">
+ <title>IntentSync — Review desk</title>
+ <link rel="stylesheet" href="/workspace.css">
+ <script type="module" src="/workspace.js"></script>
+</head>
 <body>
+<!-- Original interface symbols; no third-party brand assets or remote fonts. -->
+<svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+ <symbol id="i-mark" viewBox="0 0 24 24"><path d="M3 12 8 5h8l5 7-5 7H8z"/><path d="m7 12 5-3 5 3-5 3z"/><path d="M12 9V5m0 10v4"/></symbol>
+ <symbol id="i-review" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h5m-5 4 2 2 5-5"/></symbol>
+ <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M4 5h16l2 10v4a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-4zM2 15h6l2 3h4l2-3h6"/></symbol>
+ <symbol id="i-evidence" viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H5V3zm7 0v6h5M9 13h6m-6 4h6"/></symbol>
+ <symbol id="i-trust" viewBox="0 0 24 24"><path d="m12 3 8 3v6c0 4.5-3.2 7.4-8 9-4.8-1.6-8-4.5-8-9V6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></symbol>
+ <symbol id="i-workspace" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M8 10v9m0-12h.01M11 7h.01"/></symbol>
+ <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 10 3 3 3-3"/></symbol>
+ <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+ <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 4v3"/></symbol>
+ <symbol id="i-alert" viewBox="0 0 24 24"><path d="m12 3 10 17H2zM12 9v4m0 3v.01"/></symbol>
+ <symbol id="i-link" viewBox="0 0 24 24"><path d="m10 13 4-4m-6 7-2 2a4 4 0 0 1-6-6l5-5a4 4 0 0 1 6 0m2 10a4 4 0 0 0 6 0l5-5a4 4 0 0 0-6-6l-2 2" transform="translate(1 1) scale(.92)"/></symbol>
+</svg>
 <a class="skip" href="#main">Skip to content</a>
 <div class="shell">
-<aside class="sidebar">
- <a href="/" class="brand" aria-label="IntentSync home"><span class="brand-symbol">◈</span><span>intent<span class="accent">sync</span></span></a>
- <button class="workspace-selector" data-view="settings" aria-label="Workspace settings"><span class="avatar" id="workspace-initial">I</span><span><strong id="workspace-name">Guest workspace</strong><small id="workspace-type">Session only</small></span><span class="chevron">⌄</span></button>
- <nav aria-label="Workspace navigation"><button data-view="review" aria-current="page"><span class="nav-icon">⌘</span>Review desk</button><button data-view="cases"><span class="nav-icon">▤</span>Case inbox<span id="case-count" class="nav-count">0</span></button><button data-view="evidence"><span class="nav-icon">◉</span>Evidence</button><button data-view="trust"><span class="nav-icon">◇</span>Trust &amp; agents</button><button data-view="settings"><span class="nav-icon">⚙</span>Workspace</button></nav>
- <div class="sidebar-bottom"><span class="status-dot"></span><span>Sandbox · synthetic data only</span><small id="build-label">Loading release…</small></div>
-</aside>
-<main id="main" class="main">
- <header class="topbar"><div><span class="breadcrumb">Workspace</span><span class="breadcrumb-separator">/</span><strong id="view-label">Review desk</strong></div><div class="top-actions"><span class="status-pill"><i></i>Sandbox</span><button id="open-workspace" class="button subtle" data-view="settings">Open workspace</button></div></header>
- <div class="content">
- <div id="app-alert" class="alert hidden" role="status" aria-live="polite"></div>
- <div id="storage-alert" class="mode-notice hidden" role="status"><span class="notice-icon">◇</span><div><strong>Storage unavailable — preview only</strong><span>Connect the configured persistent storage. Review previews and integration diagnostics remain available; workspace access, confirmations and receipt recording are paused.</span></div></div>
- <section id="view-review" class="view">
-  <div class="page-title"><div><h1>Review desk</h1><p>Turn a payment request into a controlled, auditable decision.</p></div><button class="button secondary" data-view="cases">View inbox <span aria-hidden="true">↗</span></button></div>
-  <div class="mode-notice"><span class="notice-icon">◇</span><div><strong>Safe sandbox</strong><span>Use fictional cases only. AI requests go to OpenAI; no money moves and private user data is not enabled.</span></div></div>
-  <div class="metrics"><div class="metric"><span>Cases recorded</span><strong id="metric-recorded">—</strong><small>In this workspace</small></div><div class="metric"><span>Exceptions pending</span><strong id="metric-exceptions">—</strong><small>Require human review</small></div><div class="metric"><span>Terminal 3 executions</span><strong id="metric-terminal">—</strong><small>Sandbox receipts only</small></div></div>
-  <div class="progress" aria-label="Review progress"><div class="step active" id="step-intent"><span class="step-symbol">1</span><div><strong>Intent</strong><small>Capture facts</small></div></div><div class="step" id="step-policy"><span class="step-symbol">2</span><div><strong>Policy</strong><small>Check rules</small></div></div><div class="step" id="step-confirm"><span class="step-symbol">3</span><div><strong>Confirm</strong><small>Bind decision</small></div></div><div class="step" id="step-evidence"><span class="step-symbol">4</span><div><strong>Evidence</strong><small>Record outcome</small></div></div></div>
-  <div class="desk-grid"><div class="stack">
-   <section class="panel"><div class="panel-heading"><div><h2>New review</h2><p>Choose an input method.</p></div><span class="tag">Payment policy</span></div>
-    <div class="tabs" role="tablist" aria-label="Input method"><button id="tab-intent" role="tab" aria-selected="true" aria-controls="input-intent">Intent agent</button><button id="tab-structured" role="tab" aria-selected="false" aria-controls="input-structured">Structured input</button></div>
-    <div id="input-intent" role="tabpanel" aria-labelledby="tab-intent"><form id="reason"><label for="request">What would you like to review?</label><textarea id="request" required maxlength="8192" placeholder="Review a USD 12,000 payment against a USD 10,000 limit. The invoice and vendor are verified."></textarea><div class="actions"><button class="button primary" type="submit">Compile intent <span>→</span></button><button type="button" class="button secondary" id="example">Use example</button></div></form><div id="reason-result" class="feedback" role="status" aria-live="polite"></div></div>
-    <div id="input-structured" class="hidden" role="tabpanel" aria-labelledby="tab-structured"><form id="payment"><div class="field-grid"><label>Amount (minor units)<input name="amount" type="number" min="1" step="1" required value="1200000"></label><label>Policy limit (minor units)<input name="limit" id="review-limit" type="number" min="1" step="1" required value="1000000"></label></div><label>Currency<select name="currency" id="review-currency"><option>USD</option><option>EUR</option><option>GBP</option><option>JPY</option><option>BRL</option></select></label><label class="check"><input type="checkbox" name="invoice"> Invoice verified (self-declared)</label><label class="check"><input type="checkbox" name="vendor"> Vendor verified (self-declared)</label><button class="button primary">Evaluate policy <span>→</span></button><p class="muted" id="structured-status" role="status"></p></form></div>
+ <header class="topbar">
+  <a href="/" class="brand" aria-label="IntentSync home"><svg class="mark" aria-hidden="true"><use href="#i-mark"/></svg><span>intent<span class="accent">sync</span></span></a>
+  <div class="top-context"><span class="breadcrumb">Workspace</span><span class="breadcrumb-separator">/</span><strong id="view-label">Review desk</strong></div>
+  <div class="top-actions">
+   <span id="busy-indicator" class="busy-indicator hidden" role="status">Working…</span>
+   <span class="status-pill"><i aria-hidden="true"></i>Sandbox</span>
+   <button class="button subtle top-workspace" id="workspace-button" data-view="settings" aria-label="Open workspace settings" title="Workspace settings"><svg class="icon" aria-hidden="true"><use href="#i-workspace"/></svg><span id="open-workspace">Open workspace</span></button>
+  </div>
+ </header>
+ <aside class="sidebar">
+  <button class="workspace-selector" data-view="settings" aria-label="Workspace settings">
+   <span class="avatar" id="workspace-initial">I</span><span class="workspace-info"><strong id="workspace-name">Guest workspace</strong><small id="workspace-type">Session only</small></span><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+  </button>
+  <nav aria-label="Workspace navigation">
+   <button data-view="review" aria-current="page" title="Review desk"><svg class="icon nav-icon" aria-hidden="true"><use href="#i-review"/></svg><span class="nav-label">Review</span><span class="nav-full">Review desk</span></button>
+   <button data-view="cases" title="Case inbox"><svg class="icon nav-icon" aria-hidden="true"><use href="#i-inbox"/></svg><span class="nav-label">Cases</span><span class="nav-full">Case inbox</span><span id="case-count" class="nav-count">0</span></button>
+   <button data-view="evidence" title="Evidence center"><svg class="icon nav-icon" aria-hidden="true"><use href="#i-evidence"/></svg><span class="nav-label">Evidence</span><span class="nav-full">Evidence</span></button>
+   <button data-view="trust" title="Trust and agents"><svg class="icon nav-icon" aria-hidden="true"><use href="#i-trust"/></svg><span class="nav-label">Trust</span><span class="nav-full">Trust &amp; agents</span></button>
+   <button data-view="settings" title="Workspace settings"><svg class="icon nav-icon" aria-hidden="true"><use href="#i-workspace"/></svg><span class="nav-label">Workspace</span><span class="nav-full">Workspace</span></button>
+  </nav>
+  <div class="sidebar-bottom"><span class="integration-label"><svg class="icon" aria-hidden="true"><use href="#i-link"/></svg> Terminal 3 integration</span><small>Independent application</small><small id="build-label">Loading release…</small></div>
+ </aside>
+ <main id="main" class="main" tabindex="-1">
+  <div class="content">
+   <div id="app-alert" class="alert hidden" role="status" aria-live="polite"></div>
+   <div id="storage-alert" class="mode-notice warning hidden" role="status"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><div><strong>Storage unavailable — preview only</strong><span>Workspace access, confirmations and receipt recording are paused until persistent storage is ready.</span></div></div>
+   <section id="view-review" class="view">
+    <div class="page-title"><div><h1>Review desk</h1><p>Turn payment intent into an auditable policy decision.</p></div><button class="button secondary" id="sample-preview" type="button">Preview sample <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button></div>
+    <div class="mode-notice"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg><div><strong>Synthetic data only.</strong> <span>AI input goes to OpenAI. No payments or real private records.</span></div></div>
+    <div class="progress" aria-label="Review progress">
+     <div class="step active" id="step-intent" aria-current="step"><span class="step-symbol">1</span><div><strong>Intent</strong><small>Capture</small></div></div>
+     <div class="step" id="step-policy"><span class="step-symbol">2</span><div><strong>Policy</strong><small>Validate</small></div></div>
+     <div class="step" id="step-confirm"><span class="step-symbol">3</span><div><strong>Confirm</strong><small>Authorize review</small></div></div>
+     <div class="step" id="step-evidence"><span class="step-symbol">4</span><div><strong>Evidence</strong><small>Record</small></div></div>
+    </div>
+    <div class="review-layout">
+     <section class="panel compose-panel"><div class="panel-heading"><h2>New review</h2><span class="tag">Payment policy</span></div>
+      <div class="tabs" role="tablist" aria-label="Input method"><button id="tab-intent" role="tab" aria-selected="true" aria-controls="input-intent" tabindex="0">AI intent</button><button id="tab-structured" role="tab" aria-selected="false" aria-controls="input-structured" tabindex="-1">Structured input</button></div>
+      <div id="input-intent" role="tabpanel" aria-labelledby="tab-intent">
+       <form id="reason"><label for="request">Describe your request</label><textarea id="request" required maxlength="8192" placeholder="Review a fictional USD 12,000 invoice against a USD 10,000 limit. The invoice and vendor are verified."></textarea>
+        <div class="actions"><button class="button primary" type="submit">Compile intent <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button><button type="button" class="button secondary" id="example">Use example</button></div>
+       </form><div id="reason-result" class="feedback" role="status" aria-live="polite"></div>
+      </div>
+      <div id="input-structured" class="hidden" role="tabpanel" aria-labelledby="tab-structured">
+       <form id="payment">
+        <div class="field-grid"><label>Amount (minor units)<input name="amount" type="number" min="1" step="1" required value="1200000" inputmode="numeric"></label><label>Policy limit (minor units)<input name="limit" id="review-limit" type="number" min="1" step="1" required value="1000000" inputmode="numeric"></label></div>
+        <label>Currency<select name="currency" id="review-currency"><option>USD</option><option>EUR</option><option>GBP</option><option>JPY</option><option>BRL</option></select></label>
+        <div class="checks"><label class="check"><input type="checkbox" name="invoice"> Invoice verified (self-declared)</label><label class="check"><input type="checkbox" name="vendor"> Vendor verified (self-declared)</label></div>
+        <div class="actions"><button class="button primary">Evaluate policy <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button></div><p class="muted" id="structured-status" role="status"></p>
+       </form>
+      </div>
+     </section>
+     <section class="panel decision-panel" id="review-panel" tabindex="-1">
+      <div class="panel-heading"><div><h2>Decision &amp; confirmation</h2><p>Review the exact plan before recording.</p></div><span id="review-status" class="tag">Awaiting input</span></div>
+      <div id="review" aria-live="polite"><div class="empty"><svg class="empty-icon" aria-hidden="true"><use href="#i-review"/></svg><strong>No decision yet</strong><span>Compile intent or preview a sample.</span></div></div>
+     </section>
+     <section class="panel policy-card"><div class="panel-heading"><div><h2>Active policy</h2><p id="policy-caption">Guest-supplied policy</p></div><button class="button subtle" data-view="settings">Configure</button></div><div id="policy-summary" class="data-rows"></div></section>
+     <section class="panel evidence-card"><div class="panel-heading"><h2>Latest evidence</h2><button class="button subtle" data-view="evidence">View all</button></div><div id="latest-evidence" class="empty compact">A confirmed review creates an application receipt.</div></section>
+    </div>
+    <section class="activity-summary" aria-label="Workspace activity"><h2>Workspace activity</h2><div class="metrics">
+     <div class="metric"><span>Recorded cases</span><strong id="metric-recorded">—</strong><small>Current workspace</small></div>
+     <div class="metric"><span>Exceptions</span><strong id="metric-exceptions">—</strong><small>Human review</small></div>
+     <div class="metric"><span>T3 receipts</span><strong id="metric-terminal">—</strong><small>Sandbox reviews</small></div>
+    </div></section>
    </section>
-   <section class="panel policy-card"><div class="panel-heading"><div><h2>Active policy</h2><p id="policy-caption">Guest-supplied policy</p></div><button class="button subtle" data-view="settings">Configure</button></div><div id="policy-summary" class="data-rows"></div></section>
-  </div><div class="stack"><section class="panel" id="review-panel"><div class="panel-heading"><div><h2>Decision &amp; confirmation</h2><p>Review the exact plan before recording.</p></div></div><div id="review" aria-live="polite"><div class="empty"><span class="empty-symbol">◎</span><strong>No decision yet</strong><span>Compile a request to see the policy checks.</span></div></div></section><section class="panel"><div class="panel-heading"><div><h2>Latest evidence</h2><p>Receipts are scoped to the current workspace.</p></div><button class="button subtle" data-view="evidence">View all</button></div><div id="latest-evidence" class="empty compact">A confirmed review creates an application receipt.</div></section></div></div>
- </section>
- <section id="view-cases" class="view hidden"><div class="page-title"><div><h1>Case inbox</h1><p>Recorded policy decisions and their recommended next steps.</p></div><button class="button primary" data-view="review">New review</button></div><section class="panel"><div class="panel-heading"><div><h2>Cases</h2><p id="case-scope">Current workspace</p></div><label class="filter-label">Filter<select id="case-filter"><option value="all">All cases</option><option value="exception_pending">Exceptions</option><option value="finance_pending">Finance review</option><option value="rejected">Rejected</option></select></label></div><div class="table-wrap" id="cases"><div class="empty">No recorded cases.</div></div></section></section>
- <section id="view-evidence" class="view hidden"><div class="page-title"><div><h1>Evidence center</h1><p>Inspect the result, runtime, policy revision and exact application checksum.</p></div><button class="button secondary" data-view="cases">Case inbox</button></div><div class="desk-grid"><section class="panel"><h2>Receipts</h2><div id="receipts" class="empty">No receipts yet.</div></section><section class="panel"><h2>Receipt details</h2><div id="evidence"><div class="empty">Select a receipt to inspect its contents.</div></div></section></div></section>
- <section id="view-trust" class="view hidden"><div class="page-title"><div><h1>Trust &amp; agents</h1><p>Inspect the real sandbox service, registered contract and agent readiness.</p></div><button class="button primary" id="integration-check">Check integration</button></div><div class="desk-grid"><div class="stack"><section class="panel"><div class="panel-heading"><div><h2>Terminal 3 integration</h2><p>Read-only checks · no contract executed</p></div><span class="tag" id="integration-state">Not checked</span></div><div id="integration-rows" class="data-rows"></div><p class="muted" id="integration-note" role="status">Run a check to confirm current state from the node.</p></section><section class="panel" id="owner-panel"><div class="panel-heading"><div><h2>Data owner</h2><p>Terminal 3 · sandbox</p></div><span class="tag" id="owner-state">Not checked</span></div>
-<div id="owner-rows" class="data-rows"></div><p class="muted" id="owner-note" role="status">Checking owner sign-in availability.</p>
-<form id="owner-login" class="hidden"><label>Email<input name="email" type="email" autocomplete="email" maxlength="254" required></label><label class="owner-consent"><input name="consent" type="checkbox" required><span>I agree to send my email to Terminal 3 for sandbox identity verification. Only fictional case data will be used.</span></label><button class="button primary">Send verification code</button></form>
-<form id="owner-code" class="hidden"><label>Verification code<input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{4,10}" maxlength="10" required></label><button class="button primary">Verify identity</button></form>
-<div id="owner-actions" class="hidden"><p class="muted" id="owner-action-note"></p><div class="actions"><button class="button primary hidden" id="owner-store" type="button">Store fictional case</button><button class="button primary hidden" id="owner-grant" type="button">Authorize review for 1 hour</button><button class="button secondary hidden" id="owner-reconcile" type="button">Check uncertain result</button><button class="button secondary hidden" id="owner-forget" type="button">Delete fictional case</button><button class="button secondary hidden" id="owner-copy" type="button">Copy pilot reference</button><button class="button secondary" id="owner-leave" type="button">Sign out</button></div></div>
-<p class="muted">Never enter wallet keys or API keys here. This pilot cannot authorize payments or real private records. Signing out does not revoke a delegation already granted.</p><a class="button secondary external" href="https://terminal3.io/products/agent-developer-kit" target="_blank" rel="noopener noreferrer">Terminal 3 onboarding ↗</a></section></div><div class="stack"><section class="panel"><h2>Adoption analytics</h2><div class="metric mini"><span>Verified unique DIDs</span><strong>—</strong><small>Not reconciled</small></div><div class="metric mini"><span>Verified credits consumed</span><strong>—</strong><small>Not reconciled</small></div><div class="line"><span>Local review receipts</span><strong id="analytics-local">—</strong></div><div class="line"><span>Sandbox review receipts</span><strong id="analytics-remote">—</strong></div><p class="muted">Neither visitor sessions nor synthetic smoke tests count as verified adoption.</p></section><section class="panel"><h2>Release diagnostics</h2><p id="release-info" class="muted">Loading release…</p><details><summary>Developer utility</summary><form id="technical"><label>Operation<select id="mode"><option value="execute">Direct SHA-256</option><option value="intent">AI hash intent</option></select></label><label>Public text<textarea id="text" maxlength="8192"></textarea></label><button class="button secondary">Execute utility</button></form><pre id="technical-output" role="status"></pre></details></section></div></div></section>
- <section id="view-settings" class="view hidden"><div class="page-title"><div><h1>Workspace settings</h1><p>Create or reopen a synthetic workspace and configure its review policy.</p></div></div><div class="desk-grid"><div class="stack"><section class="panel" id="workspace-current"><h2>Current workspace</h2><div id="workspace-details" class="data-rows"></div><button id="leave-workspace" class="button secondary hidden">Leave workspace</button></section><section class="panel" id="create-panel"><h2>Create a workspace</h2><p>Keep synthetic cases separate and recover them with a workspace access key.</p><form id="create-form" method="post" action="/api/workspaces/create"><label>Workspace name<input name="name" required minlength="2" maxlength="64" placeholder="Example Finance" autocomplete="off"></label><div class="field-grid"><label>Policy currency<select name="currency"><option>USD</option><option>EUR</option><option>GBP</option><option>JPY</option><option>BRL</option></select></label><label>Review limit (minor units)<input name="limit" type="number" required min="1" step="1" value="1000000"></label></div><button class="button primary">Create workspace</button></form><div id="created-key" class="hidden secret-box"><strong>Save this workspace access key now</strong><p>It is displayed once. Anyone holding it can open this synthetic workspace. It is not a Terminal 3 key.</p><code id="access-key"></code><div class="actions"><button id="copy-key" class="button secondary">Copy key</button><button id="hide-key" class="button subtle">I've saved it</button></div></div></section><section class="panel"><h2>Reopen a workspace</h2><form id="restore-form" method="post" action="/api/workspaces/restore"><label>Workspace access key<input name="accessKey" type="password" required autocomplete="off" placeholder="isw_…" maxlength="68"></label><button class="button secondary">Open workspace</button></form></section></div><div class="stack"><section class="panel"><h2>Policy engine</h2><p>Workspace rules are enforced server-side. Changes invalidate unconfirmed reviews.</p><form id="policy-form"><fieldset id="policy-fields" disabled><div class="field-grid"><label>Currency<select name="currency"><option>USD</option><option>EUR</option><option>GBP</option><option>JPY</option><option>BRL</option></select></label><label>Review limit (minor units)<input name="limit" type="number" min="1" step="1" required></label></div><button class="button primary">Save policy</button></fieldset></form><p class="muted" id="policy-status">Open a workspace to edit its policy.</p></section><section class="panel"><h2>Data boundary</h2><div class="line"><span>Credential</span><strong>Workspace access key</strong></div><div class="line"><span>Stored case data</span><strong>Synthetic only</strong></div><div class="line"><span>Real private records</span><strong class="warn">Disabled</strong></div><p class="muted">This is a single-key pilot workspace, not an enterprise SSO or multi-role account. Session access expires after an hour; use your key to reopen it.</p></section></div></div></section>
- </div>
-</main>
+   <section id="view-cases" class="view hidden">
+    <div class="page-title"><div><h1>Case inbox</h1><p>Recorded decisions and recommended next steps.</p></div><button class="button primary" data-view="review">New review</button></div>
+    <section class="panel"><div class="panel-heading"><div><h2>Cases</h2><p id="case-scope">Current workspace</p></div><label class="filter-label">Filter<select id="case-filter"><option value="all">All cases</option><option value="exception_pending">Exceptions</option><option value="finance_pending">Finance review</option><option value="rejected">Rejected</option></select></label></div><div class="table-wrap" id="cases"><div class="empty">No recorded cases.</div></div></section>
+   </section>
+   <section id="view-evidence" class="view hidden">
+    <div class="page-title"><div><h1>Evidence center</h1><p>Inspect decisions, runtime, policy revisions and checksums.</p></div><button class="button secondary" data-view="cases">Case inbox</button></div>
+    <div class="desk-grid evidence-grid"><section class="panel"><h2>Receipts</h2><div id="receipts" class="empty">No receipts yet.</div></section><section class="panel" id="receipt-panel" tabindex="-1"><h2>Receipt details</h2><div id="evidence"><div class="empty">Select a receipt to inspect its contents.</div></div></section></div>
+   </section>
+   <section id="view-trust" class="view hidden">
+    <div class="page-title"><div><h1>Trust &amp; agents</h1><p>Separate human consent, service trust and agent authorization.</p></div><button class="button secondary" id="integration-check">Check integration</button></div>
+    <div class="trust-gates" aria-label="Trust readiness" aria-live="polite">
+     <div class="gate"><svg class="icon" aria-hidden="true"><use href="#i-link"/></svg><div><span>Service identity</span><strong id="gate-service">Not checked</strong></div></div>
+     <div class="gate"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg><div><span>Data owner</span><strong id="gate-owner">Not checked</strong></div></div>
+     <div class="gate"><svg class="icon" aria-hidden="true"><use href="#i-review"/></svg><div><span>Member grant</span><strong id="gate-grant">Not verified</strong></div></div>
+     <div class="gate"><svg class="icon" aria-hidden="true"><use href="#i-trust"/></svg><div><span>Delegated execution</span><strong id="gate-execution">Not verified</strong></div></div>
+    </div>
+    <div class="trust-layout">
+     <section class="panel owner-card" id="owner-panel"><div class="panel-heading"><div><h2>Data owner</h2><p>Terminal 3 · sandbox</p></div><span class="tag" id="owner-state">Not checked</span></div>
+      <p class="muted" id="owner-note" role="status">Checking owner sign-in availability.</p>
+      <button id="owner-open-workspace" class="button primary hidden" data-view="settings">Open a workspace</button>
+      <form id="owner-login" class="hidden"><label>Email<input name="email" type="email" autocomplete="email" maxlength="254" required></label><label class="owner-consent"><input name="consent" type="checkbox" required><span>I agree to send my email to Terminal 3 for sandbox identity verification. Only fictional case data will be used.</span></label><button class="button primary">Send verification code</button></form>
+      <form id="owner-code" class="hidden"><label>Verification code<input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{4,10}" maxlength="10" required></label><button class="button primary">Verify identity</button></form>
+      <div id="owner-actions" class="hidden"><p class="muted" id="owner-action-note"></p><div class="actions"><button class="button primary hidden" id="owner-store" type="button">Store fictional case</button><button class="button primary hidden" id="owner-grant" type="button">Authorize review for 1 hour</button><button class="button secondary hidden" id="owner-reconcile" type="button">Check uncertain result</button><button class="button secondary hidden" id="owner-forget" type="button">Delete fictional case</button><button class="button secondary hidden" id="owner-copy" type="button">Copy pilot reference</button><button class="button secondary" id="owner-leave" type="button">Sign out</button></div></div>
+      <div id="owner-rows" class="data-rows"></div>
+      <p class="muted">Never enter wallet keys or API keys here.</p><details class="safety-details"><summary>Owner security &amp; scope</summary><p>This pilot cannot authorize payments or real private records. Signing out does not revoke a delegation already granted.</p><a class="external" href="https://terminal3.io/products/agent-developer-kit" target="_blank" rel="noopener noreferrer">Terminal 3 onboarding ↗</a></details>
+     </section>
+     <section class="panel integration-card">
+      <div class="panel-heading"><div><h2>Terminal 3 integration</h2><p>Read-only service checks</p></div><span class="tag" id="integration-state">Not checked</span></div>
+      <div id="integration-rows" class="data-rows"></div><p class="muted" id="integration-note" role="status">Run a check to confirm current state from the node.</p>
+     </section>
+     <section class="panel adoption-card"><div class="panel-heading"><h2>Adoption analytics</h2><span class="tag">Unreconciled</span></div><div class="metrics two">
+      <div class="metric mini"><span>Verified unique DIDs</span><strong id="adoption-dids">—</strong><small>Not reconciled</small></div>
+      <div class="metric mini"><span>Verified credits</span><strong id="adoption-credits">—</strong><small>Not reconciled</small></div>
+      </div><div class="line"><span>Local review receipts</span><strong id="analytics-local">—</strong></div><div class="line"><span>Sandbox review receipts</span><strong id="analytics-remote">—</strong></div><p class="muted">Visitor sessions and synthetic smoke tests do not count as verified adoption.</p></section>
+     <section class="panel release-card"><h2>Release diagnostics</h2><p id="release-info" class="muted">Loading release…</p><details><summary>Developer utility</summary><form id="technical"><label>Operation<select id="mode"><option value="execute">Direct SHA-256</option><option value="intent">AI hash intent</option></select></label><label>Public text<textarea id="text" maxlength="8192"></textarea></label><button class="button secondary">Execute utility</button></form><pre id="technical-output" role="status"></pre></details></section>
+    </div>
+   </section>
+   <section id="view-settings" class="view hidden">
+    <div class="page-title"><div><h1>Workspace settings</h1><p>Create or reopen a workspace; configure its review policy.</p></div></div>
+    <div class="settings-layout">
+     <section class="panel current-card" id="workspace-current"><div class="panel-heading"><h2>Current workspace</h2><button id="leave-workspace" class="button subtle hidden">Leave workspace</button></div><div id="workspace-details" class="data-rows"></div></section>
+     <section class="panel create-card" id="create-panel"><h2>Create a workspace</h2><p>Keep fictional cases separate and recover them with your workspace access key.</p>
+      <form id="create-form" method="post" action="/api/workspaces/create"><label>Workspace name<input name="name" required minlength="2" maxlength="64" placeholder="Example Finance" autocomplete="off"></label><div class="field-grid"><label>Policy currency<select name="currency"><option>USD</option><option>EUR</option><option>GBP</option><option>JPY</option><option>BRL</option></select></label><label>Review limit (minor units)<input name="limit" type="number" required min="1" step="1" value="1000000" inputmode="numeric"></label></div><button class="button primary">Create workspace</button></form>
+      <div id="created-key" class="hidden secret-box"><strong>Save your workspace access key</strong><p>Displayed once. Anyone holding it can open this synthetic workspace. It is not a Terminal 3 key.</p><code id="access-key"></code><div class="actions"><button id="copy-key" class="button secondary">Copy key</button><button id="hide-key" class="button primary">I've saved it</button></div></div>
+      <div id="workspace-next" class="workspace-next hidden"><strong>Workspace ready</strong><div class="actions"><button class="button primary" data-view="review">Start a review</button><button class="button secondary" data-view="trust">Link data owner</button></div></div>
+     </section>
+     <section class="panel restore-card"><h2>Reopen a workspace</h2><form id="restore-form" method="post" action="/api/workspaces/restore"><label>Workspace access key<input name="accessKey" type="password" required autocomplete="off" placeholder="isw_…" maxlength="68"></label><button class="button secondary">Open workspace</button></form></section>
+     <section class="panel policy-settings"><h2>Policy engine</h2><p>Rules are enforced server-side. Changes invalidate unconfirmed reviews.</p><form id="policy-form"><fieldset id="policy-fields" disabled><div class="field-grid"><label>Currency<select name="currency"><option>USD</option><option>EUR</option><option>GBP</option><option>JPY</option><option>BRL</option></select></label><label>Review limit (minor units)<input name="limit" type="number" min="1" step="1" required inputmode="numeric"></label></div><button class="button primary">Save policy</button></fieldset></form><p class="muted" id="policy-status">Open a workspace to edit its policy.</p></section>
+     <section class="panel data-boundary"><h2>Data boundary</h2><div class="line"><span>Credential</span><strong>Workspace access key</strong></div><div class="line"><span>Stored case data</span><strong>Synthetic only</strong></div><div class="line"><span>Real private records</span><strong class="warn">Disabled</strong></div><p class="muted">Single-key pilot, not enterprise SSO or multi-role access. Session access expires after an hour.</p></section>
+    </div>
+   </section>
+  </div>
+ </main>
 </div>
-</body></html>
+</body>
+</html>
