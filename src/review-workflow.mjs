@@ -1,10 +1,10 @@
 import {randomUUID} from 'node:crypto';
-import {compilePayment} from './payment-policy.mjs';
+import {recompilePayment} from './payment-policy.mjs';
 import {decisionRoute,sandboxReview,sandboxReviewConfigured} from './review-runtime.mjs';
 import {recordReview} from './evidence.mjs';
 
 export function startReview(plan,source) {
- const canonical=compilePayment(plan.input);
+ const canonical=recompilePayment(plan);
  if(canonical.digest!==plan.digest || !['agent','structured'].includes(source)) throw Error('Invalid review plan');
  return {id:randomUUID(),plan:canonical,source,status:'awaiting_confirmation'};
 }
@@ -24,7 +24,7 @@ export async function finalizeReview(workflow,request,{dir,remote=sandboxReview,
   return reviewView(workflow,env);
  }
  if(workflow.status!=='awaiting_confirmation')throw Error('Review is not available for confirmation');
- const plan=compilePayment(workflow.plan.input);
+ const plan=recompilePayment(workflow.plan);
  if(plan.digest!==workflow.plan.digest)throw Error('Review integrity failure');
  if(request.mode==='terminal3'&&(!sandboxReviewConfigured(env)||!authorizeRemote()))throw Error('Sandbox review unavailable or quota reached');
  workflow.status='executing';

@@ -1,5 +1,18 @@
 # IntentSync
 
+## Trusted Agent Workspace
+
+The web application now opens directly into a responsive review desk. Visitors can try the structured workflow without credentials, or create a synthetic workspace, save its one-time random access key, and reopen it from another browser. The server stores only the access-key hash and enforces workspace scope for cases and receipt downloads. Workspace owners can configure currency and maximum review amount; the server overrides caller-supplied limits, binds the policy revision into the plan and receipt, and refuses confirmation under a changed policy. An access key is a local application credential, not a Terminal 3 DID, user token, multi-role account or enterprise SSO. Do not share it; lost keys cannot currently be recovered or rotated.
+
+**Storage:** SQLite (`node:sqlite`, Node >=22.13) keeps pilot workspace metadata in `WORKSPACE_DB_PATH` (defaults to `EVIDENCE_DIR/workspaces.sqlite`), and case receipts remain under `EVIDENCE_DIR/workspace-<id>`. Mount `/app/data` as a persistent writable project volume in Studio to preserve both across container replacements; back up the database (using SQLite-safe backup procedures) and evidence together. Existing guest receipt folders remain untouched and are not automatically imported. The app is single-instance oriented; PostgreSQL, real-user identity federation, team membership and granular roles are subsequent work.
+
+**Run:** `npm install && npm start`, then visit `http://127.0.0.1:3000/`. Set `HOST`, `PORT`, `PUBLIC_ORIGIN`, `EVIDENCE_DIR` and optionally `WORKSPACE_DB_PATH` for deployment. Structured reviews need no API keys, AI compilation needs `OPENAI_API_KEY` and `OPENAI_MODEL`, and the read-only Trust & Agents check uses the existing server-side `T3N_API_KEY` and source-matched bundled contract. It verifies the service and deployed digest, observes map lifecycle, and optionally checks the configured agent DID. It never authenticates visitors, verifies ACLs from `active`, grants permissions, or calls review.
+
+**Adoption:** the UI reports local workspace case and sandbox receipt counts separately. Verified user DIDs and credit consumption stay unknown until reconciled from Terminal 3. An organization administrator can export the official usage report using `T3N_PILOT_ORG_DID`, `T3N_USAGE_FROM_MS`, `T3N_USAGE_TO_MS` (Unix milliseconds, max 31 days), `T3N_API_KEY` (server only), and `node scripts/t3-org-usage.mjs --export`. The SDK must authorize the admin; the raw report is saved under `T3N_USAGE_REPORT_DIR` (default `data/operator-reports`) with mode 0600, outside public receipt paths. The command returns only metadata/checksum, does not independently validate the report signature or reconcile unique real-user DIDs/credits, and explicitly excludes unverified adoption. Never publish raw reports.
+
+The private-review contract and map are not modified by these changes. Browser use is limited to fictional data. Direct owner onboarding through a documented authenticated Terminal 3 flow, scoped owner/org delegation, independent ACL verification and live user adoption remain required before real private processing.
+
+
 **Human Intent. Machine Precision.**
 
 IntentSync is a public reasoning-middleware demo for payment exception review. It compiles explicit human facts into a deterministic policy plan, requests clarification, binds visitor confirmation to the plan digest, records the decision as a case in its own inbox and offers the receipt for download. It never transfers funds or updates an external queue, verifies invoice/vendor assertions, or treats demo confirmation as enterprise authorization.

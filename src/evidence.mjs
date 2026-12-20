@@ -23,7 +23,7 @@ export async function recordReview({reviewId,source,plan,approval,outcome},dir=p
  const statusByRoute={reject_request:'rejected',escalate_exception:'exception_pending',queue_for_finance_review:'finance_pending'};
  const status=statusByRoute[outcome.route];if(!status)throw Error('Unknown case route');
  const body={schema:'intentsync.review-receipt.v1',id:randomUUID(),timestamp:new Date().toISOString(),
-  reviewId,source,operation:'payment_review',planDigest:plan.digest,policySource:plan.policySource,
+  reviewId,source,operation:'payment_review',planDigest:plan.digest,policySource:plan.policySource,...(plan.policyRevision?{policyRevision:plan.policyRevision}:{}),
   facts:plan.input,checks:plan.checks,approval,outcome,case:{id:reviewId,status},internalCaseRecorded:true,paymentExecuted:false,externalQueueUpdated:false,
   confidential:false,evidenceType:'application_checksum'};
  const receipt={...body,checksum:digest(body)};

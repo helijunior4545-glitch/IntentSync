@@ -1,5 +1,5 @@
 import {sandboxSession} from './terminal3.mjs';
-import {compilePayment} from './payment-policy.mjs';
+import {recompilePayment} from './payment-policy.mjs';
 import {verifiedReviewDeployment,REVIEW_VERSION} from './verified-release.mjs';
 
 export {REVIEW_VERSION};
@@ -22,7 +22,7 @@ export function correlatedReviewResult(result,expected,reviewId){
 export async function sandboxReview(plan,reviewId,{session=sandboxSession,verifyDeployment=verifiedReviewDeployment,env=process.env,timeoutMs=60000}={}) {
  if (!sandboxReviewConfigured(env)) throw Error('Sandbox review not configured');
  if (pending) throw Error('Sandbox review busy');
- const expected=compilePayment(plan.input);
+ const expected=recompilePayment(plan);
  if (expected.digest!==plan.digest) throw Error('Plan was changed');
  const work=(async()=>{
   const authenticated=await session({key:env.T3N_API_KEY});
