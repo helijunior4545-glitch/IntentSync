@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {createHash} from 'node:crypto';
-import {privateArtifact,inspectPrivateContext,provisionPrivate} from '../src/private-release.mjs';
+import {privateArtifact,inspectPrivateContext,inspectPrivateMap,provisionPrivate} from '../src/private-release.mjs';
 import {ownerPrivateOperation,grantPrivateReview,checkPrivatePilot,runPrivatePilot} from '../src/private-pilot.mjs';
 const tenant='did:t3n:'+'1'.repeat(40),owner='did:t3n:'+'2'.repeat(40),agent='did:t3n:'+'3'.repeat(40);
 const name='z:'+'1'.repeat(40)+':intentsync-private-review',reference='9e3c4abc-4f00-4d2a-9be4-6e7864e1f013';
@@ -31,13 +31,13 @@ test('bundle provenance must match the OCI source revision and actual component 
   await assert.rejects(privateArtifact({root,revisionPath}),/digest mismatch/i);
  }finally{await rm(dir,{recursive:true,force:true});}
 });
-function fixture({existing=false,badDigest=false,mapError=false}={}){
+function fixture({existing=false,badDigest=false,mapError=false,mapStatus=acl}={}){
  let saved=existing,calls=[];
  const sdk={getNodeUrl:()=> 'https://cn-api.sg.testnet.t3n.terminal3.io',TenantClient:class{
   tenant={me:async()=>{}};
   contracts={versions:async()=>saved?[{name,version,wasm_sha256:badDigest?'b'.repeat(64):digest}]:[],
    register:async args=>{calls.push(['register',args]);saved=true;return {name,contract_id:id}}};
-  maps={create:async args=>{calls.push(['create',args]);if(mapError)throw Error('uncertain')}};
+  maps={getStatus:async()=>mapStatus,create:async args=>{calls.push(['create',args]);if(mapError)throw Error('uncertain')}};
  }};
  return {calls,options:{artifact,session:async()=>({did:{value:tenant},sdk,client:{},trustAnchorConfigured:true})}};
 }
@@ -119,4 +119,54 @@ test('ACL or artifact mismatch blocks invocation; private fields or wrong refere
  for(const result of [{...output,amountCents:1200000},{...output,reference:'incorrect'},{...output,paymentExecuted:true}]){
   const p=pilot({result});await assert.rejects(runPrivatePilot(p.opts),e=>e.stage==='private_review_response_unconfirmed');
  }
+});
+
+test('live status-only map inspection confirms active lifecycle without inventing ACLs',async()=>{
+ const f=fixture({existing:true,mapStatus:'active'});
+ const report=await inspectPrivateMap(f.options);
+ assert.equal(report.mapStatus,'active');assert.equal(report.mapActive,true);
+ assert.equal(report.mapAclReadable,false);assert.equal(report.mapAclVerified,false);
+ assert.equal(report.visibility,null);assert.equal(report.readers,null);assert.equal(report.writers,null);
+ assert.equal(report.contractExecuted,false);assert.equal(f.calls.length,0);
+});
+test('unknown map lifecycle is not interpreted as active or ACL metadata',async()=>{
+ for(const mapStatus of ['disabled','unknown',null,[]]){
+  const f=fixture({existing:true,mapStatus});await assert.rejects(inspectPrivateMap(f.options),e=>e.stage==='private_map_status_unconfirmed');
+ }
+});
+test('normal readiness and invocation both fail closed against status-only response',async()=>{
+ const p=pilot({map:'active'});
+ await assert.rejects(checkPrivatePilot(p.opts),e=>e.stage==='private_map_acl_readback_unavailable');
+ await assert.rejects(runPrivatePilot(p.opts),e=>e.stage==='private_map_acl_readback_unavailable');
+ assert.equal(p.calls.length,0);
+});
+test('synthetic check gives scoped acknowledgement challenge without claiming ACLs or execution',async()=>{
+ const p=pilot({map:'active'});
+ const report=await checkPrivatePilot({...p.opts,syntheticStatusCheck:true});
+ assert.equal(report.mapStatus,'active');assert.equal(report.mapAclVerified,false);
+ assert.equal(report.operatorChecksPassed,false);assert.equal(report.syntheticConfirmationRequired,true);
+ assert.match(report.syntheticConfirmation,/^[a-f0-9]{64}$/);assert.equal(report.realDataAllowed,false);
+ assert.equal(report.contractExecuted,false);assert.equal(report.countsTowardAdoption,false);assert.equal(p.calls.length,0);
+ assert.ok(!JSON.stringify(report).includes(owner));assert.ok(!JSON.stringify(report).includes(reference));
+ const proof=await runPrivatePilot({...p.opts,syntheticMapConfirmation:report.syntheticConfirmation});
+ assert.equal(proof.mapAclVerified,false);assert.equal(proof.mapProvisioningAcknowledged,true);
+ assert.equal(proof.syntheticOnly,true);assert.equal(proof.countsTowardAdoption,false);
+ assert.equal(proof.aclEvidence,'operator_acknowledged_provisioning_status_only');
+ assert.equal(proof.paymentExecuted,false);assert.equal(p.calls.length,1);
+ assert.deepEqual(p.calls[0].request.input,{reference});
+});
+test('synthetic confirmation does not allow other references, IDs, artifact digests, broad ACLs or inactive maps',async()=>{
+ const p=pilot({map:'active'});
+ const {syntheticConfirmation}=await checkPrivatePilot({...p.opts,syntheticStatusCheck:true});
+ for(const overrides of [{T3N_PRIVATE_REFERENCE:'be3c4abc-4f00-4d2a-9be4-6e7864e1f013'},{T3N_PRIVATE_CONTRACT_ID:'43'}]){
+  await assert.rejects(runPrivatePilot({...p.opts,env:{...env,...overrides},syntheticMapConfirmation:syntheticConfirmation}),e=>e.stage==='synthetic_confirmation_mismatch');
+ }
+ await assert.rejects(runPrivatePilot({...p.opts,verify:async()=>({...await p.opts.verify(),digest:'c'.repeat(64)}),syntheticMapConfirmation:syntheticConfirmation}),e=>e.stage==='synthetic_confirmation_mismatch');
+ await assert.rejects(runPrivatePilot({...p.opts,syntheticMapConfirmation:'0'.repeat(64)}),e=>e.stage==='synthetic_confirmation_mismatch');
+ await assert.rejects(runPrivatePilot({...p.opts,syntheticMapConfirmation:'not a challenge'}),e=>e.stage==='invalid_synthetic_confirmation');
+ for(const map of ['disabled',{...acl,readers:{only:[id,43]}}]){
+  const q=pilot({map});await assert.rejects(runPrivatePilot({...q.opts,syntheticMapConfirmation:syntheticConfirmation}),e=>e.stage==='private_map_acl_unconfirmed');
+  assert.equal(q.calls.length,0);
+ }
+ assert.equal(p.calls.length,0);
 });

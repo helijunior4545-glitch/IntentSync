@@ -22,6 +22,8 @@ try{
   report=await inspectPrivateMap();
  }else if(flag==='--check'){
   report=await checkPrivatePilot();
+ }else if(flag==='--check-synthetic'){
+  report=await checkPrivatePilot({syntheticStatusCheck:true});
  }else if(flag==='--check-owner'){
   report={mode:'private_owner_grant_check',...(await grantPrivateReview({readOnly:true})),contractExecuted:false};
   if(!report.memberGrantVerified)process.exitCode=1;
@@ -31,6 +33,8 @@ try{
   report=await grantPrivateReview();
  }else if(flag==='--execute-delegated'){
   report=await runPrivatePilot();
+ }else if(flag.startsWith('--execute-delegated-synthetic=')){
+  report=await runPrivatePilot({syntheticMapConfirmation:flag.slice('--execute-delegated-synthetic='.length)});
  }else if(['--store-synthetic','--review-synthetic','--forget-synthetic'].includes(flag)){
   report=await ownerPrivateOperation(flag.slice(2,-'-synthetic'.length));
  }else throw new SandboxStageError('invalid_command');

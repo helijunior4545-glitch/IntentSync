@@ -73,11 +73,16 @@ export async function provisionPrivate({confirm,...options}={}){
 export async function inspectPrivateMap(options={}){
  const ctx=await verifyPrivateDeployment(options);
  const status=await step('private_map_status',()=>ctx.tenant.maps.getStatus(PRIVATE_TAIL));
+ // SDK 5.44.0 live testnet returns the string 'active', not ACL metadata.
+ // Never infer privacy or exact ACLs from a lifecycle status alone.
+ if(status==='active')return {name:ctx.name,version:PRIVATE_VERSION,registeredArtifactVerified:true,mapStatusReceived:true,
+  mapStatus:'active',mapActive:true,mapAclReadable:false,mapAclVerified:false,responseKeys:[],visibility:null,readers:null,writers:null,contractExecuted:false};
  if(!status||typeof status!=='object'||Array.isArray(status))fail('private_map_status_unconfirmed');
  // Only return ACL-related metadata, never entries or arbitrary response values.
  const keys=Object.keys(status).sort();
  const acl=only=>Array.isArray(only?.only)&&only.only.every(n=>Number.isSafeInteger(n)&&n>0)?{only:only.only}:null;
  const visibility=status.visibility==='private'||status.visibility==='public'?status.visibility:null;
  return {name:ctx.name,version:PRIVATE_VERSION,registeredArtifactVerified:true,mapStatusReceived:true,
-  responseKeys:keys,visibility,readers:acl(status.readers),writers:acl(status.writers),contractExecuted:false};
+  responseKeys:keys,visibility,readers:acl(status.readers),writers:acl(status.writers),
+  mapAclReadable:!!(visibility&&acl(status.readers)&&acl(status.writers)),mapAclVerified:false,contractExecuted:false};
 }
