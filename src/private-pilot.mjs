@@ -54,23 +54,41 @@ function validateMap(status,id){
     status.readers.only.length!==1||status.writers.only.length!==1||
     status.readers.only[0]!==id||status.writers.only[0]!==id)fail('private_map_acl_unconfirmed');
 }
-export async function runPrivatePilot({env=process.env,verify=verifyPrivateDeployment,resolveAgent=resolvePilotAgent}={}){
+async function preparePrivatePilot({env=process.env,verify=verifyPrivateDeployment,resolveAgent=resolvePilotAgent}={}){
  const {owner,contract,reference,tenant}=parameters(env);
+ const expectedAgent=requireValue(env.T3N_PILOT_AGENT_DID,DID,'agent_did_missing');
+ if(expectedAgent===owner||expectedAgent===tenant)fail('identity_separation_required');
  if(!env.T3N_API_KEY)fail('credentials_missing');
- const deployment=await verify();
+ const id=Number(env.T3N_PRIVATE_CONTRACT_ID);
+ if(!/^[1-9][0-9]*$/.test(env.T3N_PRIVATE_CONTRACT_ID||'')||!Number.isSafeInteger(id))fail('private_contract_id_missing_or_invalid');
+ const deployment=await verify({session:()=>sandboxSession({key:env.T3N_API_KEY})});
  if(deployment.name!==contract||deployment.auth.did?.value!==tenant||deployment.artifactMatches!==true||
     deployment.version!==PRIVATE_VERSION||!/^[a-f0-9]{64}$/.test(deployment.digest||''))fail('private_release_mismatch');
- const id=Number(env.T3N_PRIVATE_CONTRACT_ID);
  const map=await step('private_map_status',()=>deployment.tenant.maps.getStatus(PRIVATE_TAIL));
  validateMap(map,id);
  const agent=await resolveAgent({sdk:deployment.auth.sdk,env});
- if(!DID.test(agent.did||'')||agent.did===owner||agent.did===tenant)fail('identity_separation_required');
+ if(agent.did!==expectedAgent)fail('agent_identity_mismatch');
+ return {owner,contract,reference,deployment,agent};
+}
+export async function checkPrivatePilot(options){
+ const {owner,contract,deployment,agent}=await preparePrivatePilot(options);
+ return {mode:'private_operator_readiness',operatorChecksPassed:true,trustAnchorVerified:true,
+  tenantAuthenticated:true,registeredArtifactVerified:true,mapAclVerified:true,agentIdentityVerified:true,
+  contract:{name:contract,version:PRIVATE_VERSION,sha256:deployment.digest},ownerDidHash:hash(owner),agentDidHash:hash(agent.did),
+  ownerGrantVerified:false,organisationGrantVerified:false,contractExecuted:false,countsTowardAdoption:false,
+  note:'Operator checks only. Owner grant and node authorization are separate gates.'};
+}
+export async function runPrivatePilot(options){
+ const {owner,contract,reference,deployment,agent}=await preparePrivatePilot(options);
  // The agent receives only the opaque reference, not the amount or thresholds.
+ const startedAtMs=Date.now();
  const response=await step('private_delegated_review',()=>deployment.auth.sdk.invoke({baseUrl:agent.baseUrl,apiKey:agent.apiKey,request:{
   contract_id:contract,contract_version:PRIVATE_VERSION,function_name:'review',pii_did:owner,input:{reference}
  }}));
- return {proofSchema:'intentsync.private-pilot-proof.v1',timestamp:new Date().toISOString(),mode:'private_delegated_smoke',
+ const completedAtMs=Date.now();
+ return {proofSchema:'intentsync.private-pilot-proof.v1',timestamp:new Date(completedAtMs).toISOString(),mode:'private_delegated_smoke',
   contract:{name:contract,version:PRIVATE_VERSION,sha256:deployment.digest},ownerDidHash:hash(owner),agentDidHash:hash(agent.did),
+  invocationWindow:{startedAtMs,completedAtMs},activityLogReconciled:false,
   registeredArtifactVerified:true,mapAclVerified:true,agentIdentityVerified:true,delegatedInvocationAccepted:true,
   contractExecuted:true,privateVaultUsed:true,countsTowardAdoption:false,evidenceType:'correlated_application_response',
   ...validateResult(response,reference)};

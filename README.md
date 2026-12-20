@@ -90,13 +90,28 @@ The **actual owner** uses their own private machine, with the same built release
 node scripts/t3-private-review.mjs --store-synthetic
 node scripts/t3-private-review.mjs --review-synthetic
 node scripts/t3-private-review.mjs --grant-review
+node scripts/t3-private-review.mjs --check-owner
 ```
+
+The last command reads the owner's existing delegation without modifying it or running the review. It must report `memberGrantVerified:true`; absent, expired, broader or different grants are not treated as authorization. The organisation grant is a separate boundary and is not verified by that command. Run owner commands on the owner's own trusted machine only.
 
 After the organisation administrator confirms the matching narrow organisation-level authorization and the real agent has its own credits, the **operator** sets their tenant credential, separate agent API key and expected DID, owner DID, contract name, registration ID and reference in private configuration, and runs:
 ```sh
+node scripts/t3-private-review.mjs --check
+# Proceed only after operatorChecksPassed:true and owner/org authorization.
 node scripts/t3-private-review.mjs --execute-delegated
 ```
-The agent receives only the reference. Check the actual activity log and verify negative authorization cases from the runbook. The owner may remove the synthetic case by running `node scripts/t3-private-review.mjs --forget-synthetic` locally; the member grant expires after at most one hour. Reconcile revocation through the owner-controlled platform, never replace unrelated grants. All commands remain operator smoke tests, excluded from adoption. No automatic payment, new account creation, credit funding, or public policy delegation is performed.
+The operator check authenticates the tenant through the verified sandbox session, compares the registered WASM digest, checks the private map ACL against the reconciled registration ID, and resolves the agent DID through the node. It never invokes the contract or grants permissions and does not prove that the owner or organisation delegated access. The node must still authorize the explicit invocation. The agent receives only the reference; the result includes a bounded invocation time window and `activityLogReconciled:false` until a separate operator reconciliation is performed.
+
+**Reconcile node activity without repeating the call.** Use the operator's authenticated session and the same tenant contract, agent and owner DIDs. The default query covers the previous 15 minutes; for a specific invocation, set `T3N_PILOT_AUDIT_FROM_MS` and `T3N_PILOT_AUDIT_TO_MS` to the Unix millisecond endpoints around the returned invocation window (allow for node clock skew). Both endpoints must be set together; the maximum window is 24 hours.
+
+```sh
+node scripts/t3-private-review.mjs --audit
+```
+
+This uses the documented [Terminal 3 activity log](https://docs.terminal3.io/developers/adk/tips/get-activity-log), follows `next_seq` until exhaustion even across empty pages, and refuses malformed rows or incomplete pagination. It returns only scoped review outcomes, timestamps, sequence numbers, entry hashes and hashed actor/subject identifiers (up to 50 matching rows shown, all scanned rows counted). The log may have limited visibility under the authenticated session. A match corroborates the contract, function, actor, subject and time window, not the exact private reference or historical WASM version. No match is not proof of absence. No audit command executes a contract review or retries an uncertain call. Keep these reports private to the operators until you have reviewed them for disclosure.
+
+Verify negative authorization cases from the runbook. The owner may remove the synthetic case by running `node scripts/t3-private-review.mjs --forget-synthetic` locally; the member grant expires after at most one hour. Reconcile revocation through the owner-controlled platform, never replace unrelated grants. All commands remain operator smoke tests, excluded from adoption, including matched activity rows. No automatic payment, new account creation, credit funding, or public policy delegation is performed. Verified activity is not a credit-usage report or evidence of real-user adoption.
 
 ## API lifecycle
 

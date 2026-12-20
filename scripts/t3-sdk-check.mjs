@@ -7,6 +7,7 @@ for(const name of ['T3nClient','TenantClient','loadWasmComponent','setEnvironmen
 assert.equal(typeof sdk.T3nClient.prototype.executeAndDecode,'function','Missing contract execution API');
 assert.equal(typeof sdk.T3nClient.prototype.getMemberDelegation,'function','Missing member delegation read API');
 assert.equal(typeof sdk.T3nClient.prototype.updateMemberDelegation,'function','Missing scoped member delegation API');
+assert.equal(typeof sdk.T3nClient.prototype.getActivityLog,'function','Missing organization activity log API');
 sdk.setEnvironment('sandbox');
 const sandboxUrl=sdk.getNodeUrl();
 sdk.setEnvironment('testnet');

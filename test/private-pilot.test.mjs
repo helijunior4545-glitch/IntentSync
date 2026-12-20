@@ -6,7 +6,7 @@ import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {createHash} from 'node:crypto';
 import {privateArtifact,inspectPrivateContext,provisionPrivate} from '../src/private-release.mjs';
-import {ownerPrivateOperation,grantPrivateReview,runPrivatePilot} from '../src/private-pilot.mjs';
+import {ownerPrivateOperation,grantPrivateReview,checkPrivatePilot,runPrivatePilot} from '../src/private-pilot.mjs';
 const tenant='did:t3n:'+'1'.repeat(40),owner='did:t3n:'+'2'.repeat(40),agent='did:t3n:'+'3'.repeat(40);
 const name='z:'+'1'.repeat(40)+':intentsync-private-review',reference='9e3c4abc-4f00-4d2a-9be4-6e7864e1f013';
 const digest='a'.repeat(64),version='0.1.0',id=42;
@@ -73,10 +73,43 @@ const pilot=({map=acl,result=output,artifactMatches=true}={})=>{
  const calls=[];return {calls,opts:{env,verify:async()=>({name,version,digest,artifactMatches,tenant:{maps:{getStatus:async()=>map}},auth:{did:{value:tenant},sdk:{invoke:async req=>{calls.push(req);return result}}}}),
   resolveAgent:async()=>({did:agent,baseUrl:'https://cn-api.sg.testnet.t3n.terminal3.io',apiKey:'t3n_key_test.test'})}};
 };
+test('operator readiness verifies the configured map and agent without executing or claiming authorization',async()=>{
+ const p=pilot();const check=await checkPrivatePilot(p.opts);
+ assert.equal(check.operatorChecksPassed,true);assert.equal(check.mapAclVerified,true);
+ assert.equal(check.contractExecuted,false);assert.equal(check.ownerGrantVerified,false);
+ assert.equal(check.organisationGrantVerified,false);assert.equal(check.countsTowardAdoption,false);
+ assert.equal(p.calls.length,0);assert.ok(!JSON.stringify(check).includes(owner));
+ assert.ok(!JSON.stringify(check).includes('t3n_key_test'));
+});
+test('readiness refuses malformed contract ID and same identity before remote calls',async()=>{
+ const p=pilot();let verified=0;const verify=async()=>{verified++;return p.opts.verify();};
+ for(const changes of [{T3N_PRIVATE_CONTRACT_ID:'0x2a'},{T3N_PRIVATE_CONTRACT_ID:'0'},{T3N_PILOT_AGENT_DID:owner}]){
+  await assert.rejects(checkPrivatePilot({...p.opts,verify,env:{...env,...changes}}));
+ }
+ assert.equal(verified,0);assert.equal(p.calls.length,0);
+});
+test('operator check fails closed when fetched map ACL is broad or wrong agent identity',async()=>{
+ const p=pilot({map:{...acl,writers:{only:[id,43]}}});
+ await assert.rejects(checkPrivatePilot(p.opts),e=>e.stage==='private_map_acl_unconfirmed');
+ const q=pilot();await assert.rejects(checkPrivatePilot({...q.opts,resolveAgent:async()=>({did:owner})}),e=>e.stage==='agent_identity_mismatch');
+ assert.equal(p.calls.length+q.calls.length,0);
+});
+test('owner can check missing or present exact grant without writing, running review or claiming org authorization',async()=>{
+ let reads=0,writes=0;const grants=[];
+ const session=async()=>({did:{value:owner},trustAnchorConfigured:true,client:{getMemberDelegation:async()=>{reads++;return {grants};},updateMemberDelegation:async()=>{writes++;}}});
+ const opts={env,artifact,session,now:()=>1800000000,readOnly:true};
+ assert.equal((await grantPrivateReview(opts)).memberGrantVerified,false);
+ grants.push({grantee:agent,contract_id:name,version_req:'=0.1.0',function:'review',scopes:[],allowed_hosts:[],window:{valid_from_secs:1800000000,valid_until_secs:1800003600}});
+ const report=await grantPrivateReview(opts);assert.equal(report.memberGrantVerified,true);assert.equal(report.organisationGrantVerified,false);
+ grants[0].window.valid_until_secs=1799999999;
+ await assert.rejects(grantPrivateReview(opts),e=>e.stage==='existing_delegation_reconcile');
+ assert.equal(reads,3);assert.equal(writes,0);
+});
 test('delegated private invocation discloses reference only and stores no claimed traction',async()=>{
  const p=pilot();const proof=await runPrivatePilot(p.opts);
  assert.deepEqual(p.calls[0].request,{contract_id:name,contract_version:version,function_name:'review',pii_did:owner,input:{reference}});
  assert.equal(proof.privateVaultUsed,true);assert.equal(proof.countsTowardAdoption,false);assert.equal(proof.paymentExecuted,false);
+ assert.equal(proof.activityLogReconciled,false);assert.ok(proof.invocationWindow.startedAtMs<=proof.invocationWindow.completedAtMs);
  assert.ok(!JSON.stringify(proof).includes('t3n_key_test'));assert.ok(!JSON.stringify(proof).includes(owner));
 });
 test('ACL or artifact mismatch blocks invocation; private fields or wrong reference prevent evidence',async()=>{

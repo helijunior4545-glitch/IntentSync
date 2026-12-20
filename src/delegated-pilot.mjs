@@ -45,7 +45,7 @@ export async function resolvePilotAgent({sdk,env=process.env}){
 
 // Run only by the data owner, with their own credential and their express choice.
 // updateMemberDelegation merges one grant; do not replace the whole document.
-export async function grantPilotReview({env=process.env,session=sandboxSession,now=()=>Math.floor(Date.now()/1000),contractPattern=CONTRACT,version=REVIEW_VERSION,exclusive=false}={}){
+export async function grantPilotReview({env=process.env,session=sandboxSession,now=()=>Math.floor(Date.now()/1000),contractPattern=CONTRACT,version=REVIEW_VERSION,exclusive=false,readOnly=false}={}){
  const owner=requireValue(env.T3N_PILOT_OWNER_DID,DID,'owner_did_missing');
  const agent=requireValue(env.T3N_PILOT_AGENT_DID,DID,'agent_did_missing');
  const contract=requireValue(env.T3N_PILOT_CONTRACT,contractPattern,'pilot_contract_missing');
@@ -71,6 +71,7 @@ export async function grantPilotReview({env=process.env,session=sandboxSession,n
   // Never overwrite a pre-existing broader, expired or otherwise different grant.
   throw new SandboxStageError('existing_delegation_reconcile');
  }
+ if(readOnly)return {memberGrantVerified:false,alreadyGranted:false,organisationGrantVerified:false,grantExpiresAt:null};
  await step('member_delegation_write',()=>client.updateMemberDelegation(grant));
  const saved=await read();
  if(saved.length!==1||!matches(saved[0]))throw new SandboxStageError('member_delegation_unconfirmed');

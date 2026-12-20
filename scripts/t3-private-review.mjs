@@ -1,5 +1,6 @@
 import {privateArtifact,tenantPrivateContext,inspectPrivateContext,provisionPrivate,inspectPrivateMap} from '../src/private-release.mjs';
-import {ownerPrivateOperation,grantPrivateReview,runPrivatePilot} from '../src/private-pilot.mjs';
+import {ownerPrivateOperation,grantPrivateReview,checkPrivatePilot,runPrivatePilot} from '../src/private-pilot.mjs';
+import {auditPrivatePilot} from '../src/private-audit.mjs';
 import {SandboxStageError} from '../src/terminal3.mjs';
 const flag=process.argv[2];
 const timer=setTimeout(()=>{
@@ -19,6 +20,13 @@ try{
   if(report.reconciliationRequired)process.exitCode=1;
  }else if(flag==='--inspect-map'){
   report=await inspectPrivateMap();
+ }else if(flag==='--check'){
+  report=await checkPrivatePilot();
+ }else if(flag==='--check-owner'){
+  report={mode:'private_owner_grant_check',...(await grantPrivateReview({readOnly:true})),contractExecuted:false};
+  if(!report.memberGrantVerified)process.exitCode=1;
+ }else if(flag==='--audit'){
+  report=await auditPrivatePilot();
  }else if(flag==='--grant-review'){
   report=await grantPrivateReview();
  }else if(flag==='--execute-delegated'){

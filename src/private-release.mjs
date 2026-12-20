@@ -43,6 +43,7 @@ export async function inspectPrivateContext(ctx){
 export async function verifyPrivateDeployment(options){
  const ctx=await tenantPrivateContext(options);
  const inspection=await inspectPrivateContext(ctx);
+ if(!inspection.registered)fail('private_version_not_registered');
  if(!inspection.artifactMatches)fail('private_registered_artifact_mismatch');
  return {...ctx,...inspection};
 }
