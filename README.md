@@ -67,9 +67,9 @@ The SDK uses `discoverWhoami` to verify the agent's identity and `invoke` with t
 
 This path does **not** store any private customer record inside a vault yet. Do not use real invoices, personal data or commercial payment instructions until data-owner onboarding, private data storage and selective-disclosure contract behavior are implemented and verified. Reconcile real pilot adoption with the Terminal 3 activity log, distinguishing developer smoke calls from real participant use.
 
-### Private review component (CI-packaged; live verification pending)
+### Private review component (CI-packaged; delegated execution verification pending)
 
-A separate Rust component, `contracts/private-review`, is intended for the next owner-authorized pilot. It is independent of the integrity component. The Studio workflow builds, validates and packages it from the exact OCI source revision. It is not enabled in the public web UI or verified on a live Terminal 3 node.
+A separate Rust component, `contracts/private-review`, is intended for the next owner-authorized pilot. It is independent of the integrity component. The Studio workflow builds, validates and packages it from the exact OCI source revision. The optional synthetic owner onboarding below uses the registered component; live owner authentication and delegated execution must be verified before claiming the flow works end to end.
 
 - The actual owner submits a structured payment record from their own authenticated Terminal 3 session, without sending the values through IntentSync or an LLM. One active case per owner is supported in this pilot.
 - The host supplies the authenticated actor and subject DIDs; direct owner calls alone may store or delete. The key is the subject's encoded DID and the contract rejects subjectless calls, spoofed input fields, overwrites, and mismatched references.
@@ -106,7 +106,7 @@ node scripts/t3-private-review.mjs --grant-review
 node scripts/t3-private-review.mjs --check-owner
 ```
 
-The last command reads the owner's existing delegation without modifying it or running the review. It must report `memberGrantVerified:true`; absent, expired, broader or different grants are not treated as authorization. The organisation grant is a separate boundary and is not verified by that command. Run owner commands on the owner's own trusted machine only.
+The last command reads the owner's existing delegation without modifying it or running the review. It must report `memberGrantVerified:true`; absent, expired, broader or different grants are not treated as authorization. The organisation grant is a separate boundary and is not verified by that command. Run owner CLI commands on the owner's own trusted machine only. The optional browser pilot below uses a separate registered first-party user session, never the CLI wallet key.
 
 After the organisation administrator confirms the matching narrow organisation-level authorization and the real agent has its own credits, the **operator** sets their tenant credential, separate agent API key and expected DID, owner DID, contract name, registration ID and reference in private configuration, and runs:
 ```sh
@@ -134,7 +134,31 @@ node scripts/t3-private-review.mjs --audit
 
 This uses the documented [Terminal 3 activity log](https://docs.terminal3.io/developers/adk/tips/get-activity-log), follows `next_seq` until exhaustion even across empty pages, and refuses malformed rows or incomplete pagination. It returns only scoped review outcomes, timestamps, sequence numbers, entry hashes and hashed actor/subject identifiers (up to 50 matching rows shown, all scanned rows counted). The log may have limited visibility under the authenticated session. A match corroborates the contract, function, actor, subject and time window, not the exact private reference or historical WASM version. No match is not proof of absence. No audit command executes a contract review or retries an uncertain call. Keep these reports private to the operators until you have reviewed them for disclosure.
 
-Verify negative authorization cases from the runbook. The owner may remove the synthetic case by running `node scripts/t3-private-review.mjs --forget-synthetic` locally; the member grant expires after at most one hour. Reconcile revocation through the owner-controlled platform, never replace unrelated grants. All commands remain operator smoke tests, excluded from adoption, including matched activity rows. No automatic payment, new account creation, credit funding, or public policy delegation is performed. Verified activity is not a credit-usage report or evidence of real-user adoption.
+Verify negative authorization cases from the runbook. The owner may remove the synthetic case by running `node scripts/t3-private-review.mjs --forget-synthetic` locally; the member grant expires after at most one hour. Reconcile revocation through the owner-controlled platform, never replace unrelated grants. All commands remain operator smoke tests, excluded from adoption, including matched activity rows. No automatic payments, operator provisioning, credit funding, or automatic organisation delegation is performed. Verified activity is not a credit-usage report or evidence of real-user adoption.
+
+### Optional browser Data Owner onboarding (sandbox only)
+
+The **Trust & agents → Data owner** panel supports explicit email-code sign-in through the pinned Terminal 3 SDK, with no wallet key or agent API key entered in the browser. This is an integration implementation, not a confirmed live login. It is disabled by default. The Terminal 3 operator must first register an approved first-party OAuth client and its exact HTTPS redirect URI, and the deployed node must support attested TLS for user-token sessions.
+
+Configure the following in Studio, then republish. The client ID and redirect URI must come from the actual registration; do not invent them.
+
+| Variable | Purpose |
+| --- | --- |
+| `PUBLIC_ORIGIN` | Exact HTTPS app origin. |
+| `T3N_OWNER_AUTH_ENABLED` | Set to `1` only when the client is enrolled. |
+| `T3N_OWNER_CLIENT_ID` | Registered first-party client identifier. |
+| `T3N_OWNER_REDIRECT_URI` | Registered HTTPS URI on the app origin. |
+| `T3N_PILOT_AGENT_DID`, `T3N_PILOT_AGENT_API_KEY` | Existing separate sandbox agent identity and secret. |
+| `T3N_PILOT_CONTRACT`, `T3N_PRIVATE_CONTRACT_ID`, `T3N_API_KEY` | Existing reconciled registered private contract and tenant credential. |
+| `T3N_OWNER_ALLOW_STATUS_ONLY_SYNTHETIC` | Optional `1` only after the operator personally verifies original private-map provisioning against the exact registered contract ID. Permits fictional owner storage when lifecycle status is active but independent ACL readback is unavailable. |
+
+Use a dedicated synthetic-only owner identity, separate from the tenant and agent. The panel sends the email with explicit consent, verifies the code via the SDK, verifies `whoami` against the authenticated session DID, and only then offers a fixed fictional contract record. The SDK user session uses the verified sandbox trust anchor and an attested-TLS fetch for all token requests; failure is closed, with no insecure fallback. Client enrollment, proxy compatibility, and actual node support have not been confirmed by local tests.
+
+Once the record is acknowledged, the owner can explicitly grant the configured agent the exact review function and contract version for at most one hour. The member grant is read back; it applies to the contract function, **not just the reference**. Organisation authority remains separate. Copy the opaque reference for the operator's delegated smoke run, reconcile ambiguous storage using the owner review read, and reconcile ambiguous grants using a read-only member-grant query. The owner can delete a confirmed fictional record; deletion does not revoke delegation. Ambiguous deletion requires operator reconciliation. No automatic delegated execution or credit funding is triggered by this panel.
+
+The email challenge expires after ten minutes, with at most three code attempts; a verified owner session lasts at most thirty minutes and cannot outlive the visitor session. Session data is kept in process memory, isolated by visitor and workspace, cleared on workspace switch or sign-out, and lost on redeploy. Neither OTPs, email addresses, nor token/key material are saved to the workspace database or returned as API diagnostics. Save the fictional reference before leaving if reconciliation is required. Signing out forgets local session material, not the remote OAuth connection or grant. A single active fictional case per owner is supported; reconcile an existing record before starting another.
+
+All paths report `countsTowardAdoption:false` and `realDataAllowed:false`. A verified owner session or member grant is not evidence of organisation authorization, independent ACL verification, successful delegated execution, or real user traction. If first-party client enrollment or attested TLS is unavailable, continue with the existing owner-controlled CLI on the owner's device. No real customer information should be submitted through either path.
 
 ## API lifecycle
 

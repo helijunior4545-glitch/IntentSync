@@ -26,12 +26,12 @@ function validateResult(value,reference){
     value.decision!=='review_required'||value.route!=='escalate_exception')fail('private_review_response_unconfirmed');
  return {schema:value.schema,reference:value.reference,decision:value.decision,route:value.route,policySource:value.policySource,paymentExecuted:false};
 }
-export async function ownerPrivateOperation(mode,{env=process.env,session=sandboxSession,artifact=privateArtifact}={}){
+export async function ownerPrivateOperation(mode,{env=process.env,session=sandboxSession,artifact=privateArtifact,authenticatedOwner}={}){
  if(!['store','review','forget'].includes(mode))fail('invalid_owner_operation');
  const {owner,contract,reference}=parameters(env);
  await step('local_private_artifact',artifact);
- if(!env.T3N_PILOT_OWNER_KEY)fail('owner_credentials_missing');
- const auth=await session({key:env.T3N_PILOT_OWNER_KEY});
+ if(!authenticatedOwner&&!env.T3N_PILOT_OWNER_KEY)fail('owner_credentials_missing');
+ const auth=authenticatedOwner||await session({key:env.T3N_PILOT_OWNER_KEY});
  if(auth.trustAnchorConfigured!==true||auth.did?.value!==owner)fail('owner_identity_mismatch');
  const result=await step('owner_'+mode,()=>auth.client.executeAndDecode({contract_id:contract,contract_version:PRIVATE_VERSION,
   function_name:mode,input:mode==='store'?smokeFacts(reference):{reference}}));

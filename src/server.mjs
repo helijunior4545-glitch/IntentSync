@@ -13,11 +13,13 @@ import {terminal3Status} from './terminal3-status.mjs';
 import {workspaceEvidenceScope,resetWorkspaceSession,summarizeWorkspace} from './workspaces.mjs';
 import {createRuntimeStorage,StorageUnavailable} from './storage.mjs';
 import {workspaceIntegration} from './workspace-integration.mjs';
+import {createOwnerOnboarding,OwnerFlowError} from './owner-onboarding.mjs';
+const owner=createOwnerOnboarding();
 const release=await releaseInfo();
 const storage=createRuntimeStorage();
 const workspaceMutations=new Set();
 const assets=new Map(await Promise.all([['/','index.html','text/html; charset=utf-8'],['/workspace.css','workspace.css','text/css; charset=utf-8'],['/workspace.js','workspace.js','text/javascript; charset=utf-8']].map(async([url,file,type])=>[url,{type,body:await readFile(new URL('../public/'+file,import.meta.url))}])));
-const writes=new Set(['/api/execute','/api/intent','/api/payment-review','/api/reason','/api/clarify','/api/review/finalize','/api/workspaces/create','/api/workspaces/restore','/api/workspaces/leave','/api/workspaces/policy','/api/workspace/check']);
+const writes=new Set(['/api/execute','/api/intent','/api/payment-review','/api/reason','/api/clarify','/api/review/finalize','/api/workspaces/create','/api/workspaces/restore','/api/workspaces/leave','/api/workspaces/policy','/api/workspace/check',...['start','finish','store','grant','reconcile','forget','leave'].map(op=>'/api/owner/'+op)]);
 const json=(res,status,data)=>{res.statusCode=status;res.setHeader('Content-Type','application/json; charset=utf-8');return res.end(JSON.stringify(data));};
 const bad=(res,status,error)=>json(res,status,{error});
 function isOriginAllowed(req){
@@ -59,6 +61,7 @@ createServer(async(req,res)=>{
  let lockedWorkspace;
  try{
   if(req.method==='GET'){
+   if(req.url==='/api/owner/status')return json(res,200,owner.status(session.state,session.state.workspaceId||null));
    if(req.url==='/api/workspace'){
     const status=await storage.report();
     if(!status.available){const report=summarizeWorkspace([],null,session.state.integration||null);return json(res,200,{...report,caseTotals:null,storage:status,workspaceUnavailable:!!session.state.workspaceId});}
@@ -76,9 +79,14 @@ createServer(async(req,res)=>{
   }
   if(!writes.has(req.url))return bad(res,404,'Not found');
   const isAccess=req.url.startsWith('/api/workspaces/');
-  const budget=isAccess?'access':req.url==='/api/workspace/check'?'checks':['/api/intent','/api/reason'].includes(req.url)?'ai':'local';
-  if(!allow(session.state,budget))return bad(res,429,'Request limit reached; try later');
+  const budget=req.url==='/api/owner/start'?'ownerStart':req.url==='/api/owner/finish'?'ownerFinish':req.url.startsWith('/api/owner/')?'ownerAction':isAccess?'access':req.url==='/api/workspace/check'?'checks':['/api/intent','/api/reason'].includes(req.url)?'ai':'local';
+  if(req.url!=='/api/owner/leave'&&!allow(session.state,budget))return bad(res,429,'Request limit reached; try later');
   const payload=await body(req);
+  if(req.url.startsWith('/api/owner/')){
+   const operation=req.url.slice('/api/owner/'.length);
+   const workspace=operation==='leave'?null:await workspaceFor(session);
+   return json(res,200,await owner.act(session.state,workspace?.id||null,operation,payload));
+  }
   if(req.url==='/api/workspace/check'){
    if(Object.keys(payload).length)throw Error('Unexpected input');
    const currentScope=session.state.workspaceId||null;
@@ -88,7 +96,7 @@ createServer(async(req,res)=>{
   if(req.url==='/api/workspaces/leave'){
    if(Object.keys(payload).length)throw Error('Unexpected input');
    if(reviewChanged(session))return bad(res,409,'A review is in progress');
-   resetWorkspaceSession(session.state,null);return json(res,200,{workspace:null});
+   owner.drop(session.state);resetWorkspaceSession(session.state,null);return json(res,200,{workspace:null});
   }
   let workspace=await workspaceFor(session),policy=workspace?.policy,scope=evidenceScope(session,workspace);
   // This deployment is single-instance. Prevent another session with the same
@@ -103,10 +111,10 @@ createServer(async(req,res)=>{
    const store=await storage.requireReady();
    if(reviewChanged(session))return bad(res,409,'A review is in progress');
    if(req.url==='/api/workspaces/create'){
-    const result=await store.create(payload);resetWorkspaceSession(session.state,result.workspace);return json(res,201,result);
+    const result=await store.create(payload);owner.drop(session.state);resetWorkspaceSession(session.state,result.workspace);return json(res,201,result);
    }
    if(req.url==='/api/workspaces/restore'){
-    const restored=await store.restore(payload);if(!restored)return bad(res,401,'Invalid workspace access key');resetWorkspaceSession(session.state,restored);return json(res,200,{workspace:restored});
+    const restored=await store.restore(payload);if(!restored)return bad(res,401,'Invalid workspace access key');owner.drop(session.state);resetWorkspaceSession(session.state,restored);return json(res,200,{workspace:restored});
    }
    if(!workspace)return bad(res,401,'Open a workspace first');
    const updated=await store.update(workspace.id,payload);if(!updated)return bad(res,409,'Policy changed; reload before editing');
@@ -147,5 +155,5 @@ createServer(async(req,res)=>{
    try{const {result}=await interpret(payload.intent);return json(res,200,{result,receipt:await storage.record(result,'ai',scope)});}catch(error){if(error instanceof StorageUnavailable)throw error;return bad(res,422,'Intent could not be executed safely');}
   }
   const result=execute(payload);return json(res,200,{result,receipt:await storage.record(result,'direct',scope)});
- }catch(error){if(error instanceof StorageUnavailable)return bad(res,503,'Workspace storage unavailable. Confirm storage and reconcile any unconfirmed operation before retrying.');return bad(res,error?.status===413?413:req.method==='GET'?503:400,error?.status===413?'Payload too large':req.method==='GET'?'Workspace data unavailable':'Invalid or unsupported request');}finally{if(lockedWorkspace)workspaceMutations.delete(lockedWorkspace);if(mutation)session.state.mutationBusy=false;}
+ }catch(error){if(error instanceof OwnerFlowError)return bad(res,error.status,error.message);if(error instanceof StorageUnavailable)return bad(res,503,'Workspace storage unavailable. Confirm storage and reconcile any unconfirmed operation before retrying.');return bad(res,error?.status===413?413:req.method==='GET'?503:400,error?.status===413?'Payload too large':req.method==='GET'?'Workspace data unavailable':'Invalid or unsupported request');}finally{if(lockedWorkspace)workspaceMutations.delete(lockedWorkspace);if(mutation)session.state.mutationBusy=false;}
 }).listen(Number(process.env.PORT||3000),process.env.HOST||'127.0.0.1');

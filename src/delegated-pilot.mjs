@@ -45,12 +45,12 @@ export async function resolvePilotAgent({sdk,env=process.env}){
 
 // Run only by the data owner, with their own credential and their express choice.
 // updateMemberDelegation merges one grant; do not replace the whole document.
-export async function grantPilotReview({env=process.env,session=sandboxSession,now=()=>Math.floor(Date.now()/1000),contractPattern=CONTRACT,version=REVIEW_VERSION,exclusive=false,readOnly=false}={}){
+export async function grantPilotReview({env=process.env,session=sandboxSession,now=()=>Math.floor(Date.now()/1000),contractPattern=CONTRACT,version=REVIEW_VERSION,exclusive=false,readOnly=false,authenticatedOwner}={}){
  const owner=requireValue(env.T3N_PILOT_OWNER_DID,DID,'owner_did_missing');
  const agent=requireValue(env.T3N_PILOT_AGENT_DID,DID,'agent_did_missing');
  const contract=requireValue(env.T3N_PILOT_CONTRACT,contractPattern,'pilot_contract_missing');
- if(owner===agent||!env.T3N_PILOT_OWNER_KEY)throw new SandboxStageError('owner_credentials_missing_or_invalid');
- const authenticated=await session({key:env.T3N_PILOT_OWNER_KEY});
+ if(owner===agent||(!authenticatedOwner&&!env.T3N_PILOT_OWNER_KEY))throw new SandboxStageError('owner_credentials_missing_or_invalid');
+ const authenticated=authenticatedOwner||await session({key:env.T3N_PILOT_OWNER_KEY});
  if(authenticated.trustAnchorConfigured!==true||authenticated.did?.value!==owner)throw new SandboxStageError('owner_identity_mismatch');
  const {client}=authenticated;
  const timestamp=now();
