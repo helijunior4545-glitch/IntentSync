@@ -2,9 +2,10 @@ import {mkdirSync,mkdtempSync,rmdirSync} from 'node:fs';
 import {join} from 'node:path';
 import {openWorkspaceStore} from './workspaces.mjs';
 
-export class StorageUnavailable extends Error {
- constructor(){super('Workspace storage unavailable');this.status=503;}
-}
+import {StorageUnavailable} from './storage-error.mjs';
+import {createPostgresStorage} from './postgres-storage.mjs';
+import {record,recordReview,retrieve,listReviewCases} from './evidence.mjs';
+export {StorageUnavailable};
 // Check actual directory writability, not just existence/permission bits. Never
 // substitute a temporary or in-memory workspace store for configured storage.
 export function verifyWritableDirectory(path){
@@ -25,4 +26,22 @@ export function createStorageGate({evidenceRoot=process.env.EVIDENCE_DIR||'data/
  function report(){const {store:ignored,...status}=check();return status;}
  function requireReady(dir){const s=check();if(!s.available)throw new StorageUnavailable();if(dir)verifyWritableDirectory(dir);return s.store;}
  return {check,report,requireReady,evidenceRoot};
+}
+
+
+// DATABASE_URL is authoritative when supplied, including invalid/empty values.
+// Never silently fall back to SQLite or a volatile filesystem after DB failure.
+export function createRuntimeStorage({env=process.env,postgresOptions={}}={}){
+ if(Object.hasOwn(env,'DATABASE_URL'))return createPostgresStorage({...postgresOptions,url:env.DATABASE_URL});
+ const root=env.EVIDENCE_DIR||'data/evidence';
+ const file=createStorageGate({evidenceRoot:root,open:()=>openWorkspaceStore(env.WORKSPACE_DB_PATH||join(root,'workspaces.sqlite'))});
+ const path=scope=>join(root,scope);
+ return {
+  async report(){return {...file.report(),backend:'sqlite_files'};},
+  async requireReady(scope){return file.requireReady(scope?path(scope):undefined);},
+  async record(result,mode,scope){return record(result,mode,path(scope));},
+  async recordReview(input,scope){return recordReview(input,path(scope));},
+  async retrieve(id,scope){return retrieve(id,path(scope));},
+  async listReviewCases(scope){return listReviewCases(path(scope));}
+ };
 }

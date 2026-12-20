@@ -18,7 +18,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: node --test
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Test both persistence backends with a disposable PostgreSQL 15
+        run: |
+          set -euo pipefail
+          trap 'docker rm -f intentsync-pg-tests >/dev/null 2>&1 || true' EXIT
+          docker run -d --name intentsync-pg-tests -e POSTGRES_USER=intentsync -e POSTGRES_PASSWORD=ci-disposable -e POSTGRES_DB=intentsync_test -p 127.0.0.1:5433:5432 postgres:15-alpine
+          for i in $(seq 1 40); do
+            if docker exec intentsync-pg-tests pg_isready -h 127.0.0.1 -U intentsync -d intentsync_test; then break; fi
+            sleep 1
+          done
+          docker exec intentsync-pg-tests pg_isready -h 127.0.0.1 -U intentsync -d intentsync_test
+          INTENTSYNC_TEST_DATABASE_URL=postgresql://intentsync:ci-disposable@127.0.0.1:5433/intentsync_test node --test
       - name: Build and package private review component from this revision
         run: |
           set -euo pipefail
@@ -48,7 +59,7 @@ jobs:
           test "$(docker image inspect --format '{{len .Config.OnBuild}}' "$IMAGE:$GITHUB_SHA")" = 0
           test "$(docker image inspect --format '{{len .Config.Volumes}}' "$IMAGE:$GITHUB_SHA")" = 0
           docker run --rm --read-only --network none --cap-drop ALL --security-opt no-new-privileges "$IMAGE:$GITHUB_SHA" node scripts/t3-sdk-check.mjs
-          trap 'docker rm -f intentsync-ci >/dev/null 2>&1 || true' EXIT
+          trap 'docker rm -f intentsync-ci intentsync-pg-ci >/dev/null 2>&1 || true; docker network rm intentsync-pg-ci-net >/dev/null 2>&1 || true' EXIT
           docker run -d --name intentsync-ci --read-only --tmpfs /app/data:rw,nosuid,noexec,uid=10001,gid=10001 --cap-drop ALL --security-opt no-new-privileges -p 127.0.0.1:3000:3000 "$IMAGE:$GITHUB_SHA"
           curl --retry 25 --retry-connrefused --retry-all-errors --retry-delay 1 --max-time 5 -fsS http://127.0.0.1:3000/health
           curl -fsS http://127.0.0.1:3000/api/release | grep -Fq "$GITHUB_SHA"
@@ -65,6 +76,32 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/api/readiness)" = 503
           test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{"name":"Preview workspace","policy":{"currency":"USD","limitCents":100}}' http://127.0.0.1:3000/api/workspaces/create)" = 503
           curl -fsS -H 'Content-Type: application/json' -d '{"amountCents":200,"limitCents":100,"currency":"USD","invoiceVerified":true,"vendorVerified":true}' http://127.0.0.1:3000/api/payment-review | grep -q 'review_required'
+          docker rm -f intentsync-ci
+          # Verify the actual Studio runtime: read-only root, zero mounts,
+          # PostgreSQL connected only over an isolated Docker network.
+          docker network create --internal intentsync-pg-ci-net
+          docker run -d --name intentsync-pg-ci --network intentsync-pg-ci-net -e POSTGRES_USER=intentsync -e POSTGRES_PASSWORD=ci-disposable -e POSTGRES_DB=intentsync_test postgres:15-alpine
+          for i in $(seq 1 40); do
+            if docker exec intentsync-pg-ci pg_isready -h 127.0.0.1 -U intentsync -d intentsync_test; then break; fi
+            sleep 1
+          done
+          docker exec intentsync-pg-ci pg_isready -h 127.0.0.1 -U intentsync -d intentsync_test
+          docker run -d --name intentsync-ci --network intentsync-pg-ci-net --read-only --cap-drop ALL --security-opt no-new-privileges -e DATABASE_URL=postgresql://intentsync:ci-disposable@intentsync-pg-ci:5432/intentsync_test "$IMAGE:$GITHUB_SHA"
+          test "$(docker inspect -f '{{.HostConfig.ReadonlyRootfs}} {{len .Mounts}}' intentsync-ci)" = 'true 0'
+          docker exec intentsync-ci node --input-type=module -e '
+            import assert from "node:assert/strict";
+            const base="http://127.0.0.1:3000";
+            let ready;
+            for(let i=0;i<40;i++){try{const r=await fetch(base+"/api/readiness");if(r.ok){ready=await r.json();break;}}catch{}await new Promise(r=>setTimeout(r,500));}
+            assert.equal(ready?.storage?.backend,"postgresql");
+            const created=await fetch(base+"/api/workspaces/create",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:"CI workspace",policy:{currency:"USD",limitCents:1000}})});
+            assert.equal(created.status,201);
+            const cookie=created.headers.get("set-cookie").split(";")[0];
+            const r=await fetch(base+"/api/execute",{method:"POST",headers:{"Content-Type":"application/json",Cookie:cookie},body:JSON.stringify({operation:"sha256",text:"hello"})});
+            assert.equal(r.status,200);const {receipt}=await r.json();
+            assert.equal((await fetch(base+"/api/evidence/"+receipt.id,{headers:{Cookie:cookie}})).status,200);
+            console.log("PostgreSQL read-only runtime validated");
+          '
       - name: Publish tested ARM64 digest and commit status
         env:
           GH_TOKEN: ${{ github.token }}

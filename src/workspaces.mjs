@@ -2,14 +2,23 @@ import {DatabaseSync} from 'node:sqlite';
 import {mkdirSync} from 'node:fs';
 import {dirname,join} from 'node:path';
 import {createHash,randomBytes,randomUUID} from 'node:crypto';
-const hash=value=>createHash('sha256').update(value).digest('hex');
+export const hashWorkspaceKey=value=>createHash('sha256').update(value).digest('hex');
 const currencies=new Set(['USD','EUR','GBP','JPY','BRL']);
 const exact=(value,keys)=>value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).sort().join(',')===keys;
 export function workspacePolicy(input){
  if(!exact(input,'currency,limitCents')||!currencies.has(input.currency)||!Number.isSafeInteger(input.limitCents)||input.limitCents<1)throw Error('Invalid workspace policy');
  return {currency:input.currency,limitCents:input.limitCents};
 }
-const view=row=>row?{id:row.id,name:row.name,createdAt:row.created_at,policy:{currency:row.currency,limitCents:row.limit_cents,revision:row.revision},identity:{type:'workspace_access_key',terminal3UserVerified:false},mode:'synthetic_only'}:null;
+export const workspaceView=row=>row?{id:row.id,name:row.name,createdAt:row.created_at,policy:{currency:row.currency,limitCents:Number(row.limit_cents),revision:Number(row.revision)},identity:{type:'workspace_access_key',terminal3UserVerified:false},mode:'synthetic_only'}:null;
+export function newWorkspace(input){
+ if(!exact(input,'name,policy')||typeof input.name!=='string'||input.name.trim().length<2||input.name.trim().length>64||/[\x00-\x1f\x7f]/.test(input.name))throw Error('Invalid workspace name');
+ return {name:input.name.trim(),policy:workspacePolicy(input.policy),id:randomUUID(),accessKey:'isw_'+randomBytes(32).toString('hex')};
+}
+export const validWorkspaceKey=input=>!!exact(input,'accessKey')&&typeof input.accessKey==='string'&&/^isw_[a-f0-9]{64}$/.test(input.accessKey);
+export function workspaceUpdate(input){
+ if(!exact(input,'currency,limitCents,revision')||!Number.isSafeInteger(input.revision)||input.revision<1)throw Error('Invalid policy revision');
+ return workspacePolicy({currency:input.currency,limitCents:input.limitCents});
+}
 export function openWorkspaceStore(path=process.env.WORKSPACE_DB_PATH||join(process.env.EVIDENCE_DIR||'data/evidence','workspaces.sqlite')){
  if(path!==':memory:')mkdirSync(dirname(path),{recursive:true,mode:0o700});
  const db=new DatabaseSync(path);
@@ -17,19 +26,17 @@ export function openWorkspaceStore(path=process.env.WORKSPACE_DB_PATH||join(proc
  CREATE TABLE IF NOT EXISTS workspaces(id TEXT PRIMARY KEY, name TEXT NOT NULL, key_hash TEXT UNIQUE NOT NULL,
  created_at TEXT NOT NULL,currency TEXT NOT NULL,limit_cents INTEGER NOT NULL,revision INTEGER NOT NULL CHECK(revision>0)); BEGIN IMMEDIATE; ROLLBACK;`);}
  catch(error){db.close();throw error;}
- const get=id=>view(db.prepare('SELECT id,name,created_at,currency,limit_cents,revision FROM workspaces WHERE id=?').get(id));
+ const get=id=>workspaceView(db.prepare('SELECT id,name,created_at,currency,limit_cents,revision FROM workspaces WHERE id=?').get(id));
  return {get,close:()=>db.close(),create(input){
-  if(!exact(input,'name,policy')||typeof input.name!=='string'||input.name.trim().length<2||input.name.trim().length>64||/[\x00-\x1f\x7f]/.test(input.name))throw Error('Invalid workspace name');
-  const policy=workspacePolicy(input.policy),id=randomUUID(),accessKey='isw_'+randomBytes(32).toString('hex');
+  const {name,policy,id,accessKey}=newWorkspace(input);
   if(db.prepare('SELECT count(*) AS n FROM workspaces').get().n>=5000)throw Error('Workspace capacity reached');
-  db.prepare('INSERT INTO workspaces VALUES(?,?,?,?,?,?,?)').run(id,input.name.trim(),hash(accessKey),new Date().toISOString(),policy.currency,policy.limitCents,1);
+  db.prepare('INSERT INTO workspaces VALUES(?,?,?,?,?,?,?)').run(id,name,hashWorkspaceKey(accessKey),new Date().toISOString(),policy.currency,policy.limitCents,1);
   return {workspace:get(id),accessKey};
  },restore(input){
-  if(!exact(input,'accessKey')||typeof input.accessKey!=='string'||!/^isw_[a-f0-9]{64}$/.test(input.accessKey))return null;
-  const row=db.prepare('SELECT id FROM workspaces WHERE key_hash=?').get(hash(input.accessKey));return row?get(row.id):null;
+  if(!validWorkspaceKey(input))return null;
+  const row=db.prepare('SELECT id FROM workspaces WHERE key_hash=?').get(hashWorkspaceKey(input.accessKey));return row?get(row.id):null;
  },update(id,input){
-  if(!exact(input,'currency,limitCents,revision')||!Number.isSafeInteger(input.revision)||input.revision<1)throw Error('Invalid policy revision');
-  const policy=workspacePolicy({currency:input.currency,limitCents:input.limitCents});
+  const policy=workspaceUpdate(input);
   const result=db.prepare('UPDATE workspaces SET currency=?,limit_cents=?,revision=revision+1 WHERE id=? AND revision=?').run(policy.currency,policy.limitCents,id,input.revision);
   return result.changes===1?get(id):null;
  }};

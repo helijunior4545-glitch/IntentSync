@@ -33,7 +33,7 @@ test('HTTP is live with inaccessible storage; readiness degraded and no writes o
   assert.equal((await post('/api/workspaces/create',{name:'Test',policy:{currency:'USD',limitCents:100}})).status,503);
   assert.equal((await post('/api/workspaces/restore',{accessKey:'isw_'+'f'.repeat(64)})).status,503);
   const p=await post('/api/payment-review',{amountCents:200,limitCents:100,currency:'USD',invoiceVerified:true,vendorVerified:true});assert.equal(p.status,200);const plan=await p.json();assert.equal(plan.decision,'review_required');
-  for(const mode of ['local','terminal3']){const result=await post('/api/review/finalize',{id:plan.workflow.id,planDigest:plan.digest,confirm:true,mode});assert.equal(result.status,503);assert.match((await result.json()).error,/no execution or receipt/);}
+  for(const mode of ['local','terminal3']){const result=await post('/api/review/finalize',{id:plan.workflow.id,planDigest:plan.digest,confirm:true,mode});assert.equal(result.status,503);assert.match((await result.json()).error,/storage unavailable/);}
   const current=await (await fetch(base+'/api/review/current',{headers:{Cookie:c}})).json();assert.equal(current.workflow.status,'awaiting_confirmation');assert.equal(current.workflow.receipt,undefined);
   assert.equal((await fetch(base+'/api/review/cases',{headers:{Cookie:c}})).status,503);
   assert.equal((await post('/api/execute',{operation:'sha256',text:'hello'})).status,503);
