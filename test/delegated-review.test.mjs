@@ -6,7 +6,7 @@ import {join} from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
 import {openWorkspaceStore} from '../src/workspaces.mjs';
 import {executeOwnerReview,runKey} from '../src/delegated-review.mjs';
-import {checkOrganisationGrant} from '../src/org-delegation.mjs';
+import {checkOrganisationGrant,SYNTHETIC_ORG_SCOPE} from '../src/org-delegation.mjs';
 import {createPostgresStorage} from '../src/postgres-storage.mjs';
 const hash=v=>createHash('sha256').update(v).digest('hex');
 const tenant='1'.repeat(40),agent='did:t3n:'+'2'.repeat(40),owner='did:t3n:'+'3'.repeat(40),org='did:t3n:'+'4'.repeat(40);
@@ -69,14 +69,26 @@ test('crash after claim and a mismatched response cannot become verified executi
  }finally{db.close();}
 });
 test('organisation grant administrator readback is separate, narrow and never replaces a broad grant',async()=>{
- const grant={grantee:agent,contract_id:env.T3N_PILOT_CONTRACT,function:'review',scopes:[]};let grants=[],writes=0,admin=true;
+ const grant={grantee:agent,contract_id:env.T3N_PILOT_CONTRACT,function:'review',scopes:[{path:SYNTHETIC_ORG_SCOPE,access:['read']}]};let grants=[],writes=0,admin=true,member=true,writeError=null;
  const auth={trustAnchorConfigured:true,did:{value:'did:t3n:'+tenant},client:{},sdk:{getNodeUrl:()=> 'https://node.testnet.t3n.terminal3.io',
-  createOrgDataClientFromSession:()=>({amIAdmin:async()=>admin,getDelegation:async()=>({contract_id:env.T3N_PILOT_CONTRACT,grants,grantee_kinds:{[agent]:'agent'}}),
-   addDelegationGrants:async p=>{assert.deepEqual(p,{orgDid:org,grants:[grant]});writes++;grants=[grant];}})}};
+  createOrgDataClientFromSession:()=>({amIAdmin:async()=>admin,listAgents:async()=>({agents:member?[{did:agent}]:[]}),getDelegation:async()=>({contract_id:env.T3N_PILOT_CONTRACT,grants,grantee_kinds:{[agent]:'agent'}}),
+   addDelegationGrants:async p=>{assert.deepEqual(p,{orgDid:org,grants:[grant]});writes++;if(writeError)throw writeError;grants=[grant];}})}};
  assert.equal((await checkOrganisationGrant({env,auth})).organisationGrantVerified,false);assert.equal(writes,0);
  assert.equal((await checkOrganisationGrant({env,auth,confirmGrant:true})).organisationGrantVerified,true);assert.equal(writes,1);
  assert.equal((await checkOrganisationGrant({env,auth,confirmGrant:true})).organisationGrantVerified,true);assert.equal(writes,1);
- grants=[{...grant,function:'*'}];await assert.rejects(checkOrganisationGrant({env,auth,confirmGrant:true}),{stage:'existing_organisation_grant_reconcile'});assert.equal(writes,1);
+ for(const invalid of [
+  {...grant,function:'*'},{...grant,scopes:[]},{...grant,scopes:[{path:'*',access:['read']}]},
+  {...grant,scopes:[{path:SYNTHETIC_ORG_SCOPE,access:['read','write']}]},
+  {...grant,scopes:[...grant.scopes,{path:'profile',access:['read']}]},
+  {...grant,scopes:[{path:'profile/email',access:['read']}]}
+ ]){
+  grants=[invalid];assert.equal((await checkOrganisationGrant({env,auth})).organisationGrantVerified,false);
+  await assert.rejects(checkOrganisationGrant({env,auth,confirmGrant:true}),{stage:'existing_organisation_grant_reconcile'});assert.equal(writes,1);
+ }
+ grants=[];member=false;
+ await assert.rejects(checkOrganisationGrant({env,auth,confirmGrant:true}),{stage:'organisation_agent_membership_unconfirmed'});assert.equal(writes,1);
+ member=true;writeError=Object.assign(Error('secret provider detail'),{detail:'InvalidGrant: scopes must not be empty'});
+ await assert.rejects(checkOrganisationGrant({env,auth,confirmGrant:true}),{stage:'organisation_grant_scope_required'});assert.equal(writes,2);
  admin=false;await assert.rejects(checkOrganisationGrant({env,auth}),{stage:'organisation_admin_unconfirmed'});
 });
 test('real PostgreSQL serializes concurrent claims and preserves evidence across connections',{skip:!process.env.INTENTSYNC_TEST_DATABASE_URL},async()=>{
