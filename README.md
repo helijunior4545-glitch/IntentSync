@@ -22,6 +22,38 @@ The Rust component exports `verify` (SHA-256 verification) and `review` (indepen
 4. Compile a synthetic review and choose **Confirm in Terminal 3**. The server compares the returned review ID, digest, decision and route to its own plan. Errors fail closed without local fallback or automatic retries. Use the receipt and Terminal 3 activity log to validate the live call. The currently pinned SDK's live response has not yet been verified against the deployed sandbox.
 5. Check the local route separately; it never marks a Terminal 3 contract as executed.
 
+### Operator verification and delegated pilot
+
+The current public review mode is a synthetic service-identity demonstration. Each real review now rechecks the registered WASM digest against the bundled artifact using the authenticated tenant session before calling the pinned function. Configuration alone is not proof of execution.
+
+In the freshly deployed **IntentSync** container (confirm its revision at `/api/release`):
+
+```sh
+node scripts/t3-preflight.mjs --trust-only
+node scripts/t3-preflight.mjs --connect
+node scripts/t3-register-bundled.mjs --inspect
+node scripts/t3-live-proof.mjs --check
+# Only after registered:true and artifactMatches:true:
+T3N_REVIEW_VERSION=0.2.0 node scripts/t3-live-proof.mjs --execute-synthetic
+```
+
+If inspection proves the version is absent, follow the one-time registration instructions above, then inspect again. Stop if an existing version has a different digest. If a write or call returns an uncertain result, consult Terminal 3 activity before retrying. No command automatically registers a contract or funds an agent.
+
+The optional delegated pilot uses the official [agent onboarding](https://docs.terminal3.io/developers/agents/provision-org-agent) and [member delegation](https://docs.terminal3.io/developers/adk/get-started/member-delegation) APIs. It is an **operator-only test with synthetic data**, not a public user sign-in flow, private vault, or adoption metric:
+
+1. Use your existing organisation, or create one through Terminal 3. Provision one genuinely needed organisation-owned agent, fund it for a bounded pilot and save its own opaque API key directly in private operator secrets. Do not reuse the tenant key. Set `T3N_PILOT_AGENT_API_KEY` and its registered `T3N_PILOT_AGENT_DID`, then run `node scripts/t3-live-proof.mjs --check-agent` to resolve the identity from the node.
+2. Set the non-secret, exact contract name returned by the verified release check as `T3N_PILOT_CONTRACT` (form: `z:<authenticated-tenant-id>:intentsync-integrity`). The actual data owner runs `node scripts/t3-live-proof.mjs --grant-review` on their own trusted machine with their own `T3N_PILOT_OWNER_KEY`, authenticated `T3N_PILOT_OWNER_DID`, the agreed `T3N_PILOT_AGENT_DID` and `T3N_PILOT_CONTRACT`. They must never give their key to IntentSync, the tenant operator, a browser form, or a judge. The command adds only the exact review function, version, no data scopes or egress, and a one-hour expiry. It reads the grant back without replacing unrelated grants. An existing different grant requires reconciliation; it is never overwritten automatically.
+3. The organisation administrator must also authorize the agent's narrow review function through the separate organisation-delegation mechanism described by Terminal 3. Fund only the needed legitimate pilot calls. A missing grant or balance can cause a 403; neither boundary may be disabled.
+4. On the operator's trusted container, configure the tenant key, agent API key, expected agent DID, exact contract name and the authorized owner's DID (not the owner's key). Run:
+
+```sh
+node scripts/t3-live-proof.mjs --execute-delegated
+```
+
+The SDK uses `discoverWhoami` to verify the agent's identity and `invoke` with the authorized owner's `pii_did`. The node must accept the delegated call, and its decoded decision, route, review ID and plan digest must match before the application reports success. No local fallback or retries are permitted. The proof omits credentials, hashes operator-supplied DIDs, reports `countsTowardAdoption:false`, and is an application-correlated response, not a separately signed attestation.
+
+This path does **not** store any private customer record inside a vault yet. Do not use real invoices, personal data or commercial payment instructions until data-owner onboarding, private data storage and selective-disclosure contract behavior are implemented and verified. Reconcile real pilot adoption with the Terminal 3 activity log, distinguishing developer smoke calls from real participant use.
+
 ## API lifecycle
 
 - POST /api/reason: compile explicit payment-review facts via AI.

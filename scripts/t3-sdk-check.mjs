@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import * as sdk from '@terminal3/t3n-sdk';
-for(const name of ['T3nClient','TenantClient','loadWasmComponent','setEnvironment','createEthAuthInput','eth_get_address','metamask_sign','fetchTrustedManifest','resolveTrustAnchor','getNodeUrl']){
+for(const name of ['T3nClient','TenantClient','loadWasmComponent','setEnvironment','createEthAuthInput','eth_get_address','metamask_sign','fetchTrustedManifest','resolveTrustAnchor','getNodeUrl','discoverWhoami','invoke']){
  assert.equal(typeof sdk[name],'function',`Missing SDK export: ${name}`);
 }
 assert.equal(typeof sdk.T3nClient.prototype.executeAndDecode,'function','Missing contract execution API');
+assert.equal(typeof sdk.T3nClient.prototype.getMemberDelegation,'function','Missing member delegation read API');
+assert.equal(typeof sdk.T3nClient.prototype.updateMemberDelegation,'function','Missing scoped member delegation API');
 sdk.setEnvironment('sandbox');
 const sandboxUrl=sdk.getNodeUrl();
 sdk.setEnvironment('testnet');

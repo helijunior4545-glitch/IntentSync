@@ -53,12 +53,22 @@ test('parallel confirmation cannot execute twice',async()=>{
 });
 test('sandbox adapter pins own DID, version, review function and checks exact response',async()=>{
  const w=newReview();const did='did:t3n:'+'a'.repeat(40);let args;
- const session=async()=>({did:{value:did},trustAnchorConfigured:true,client:{executeAndDecode:async request=>{args=request;return {reviewId:w.id,planDigest:w.plan.digest,decision:w.plan.decision,route:'queue_for_finance_review'};}}});
+ const {readFile}=await import('node:fs/promises');
+ const manifest=JSON.parse(await readFile(new URL('../contracts/release/manifest.json',import.meta.url),'utf8'));
+ const name='z:'+'a'.repeat(40)+':intentsync-integrity';
+ const sdk={getNodeUrl:()=> 'mock',TenantClient:class{
+  tenant={me:async()=>{}};
+  contracts={versions:async()=>[{name,version:manifest.version,wasm_sha256:manifest.sha256}]};
+ }};
+ const session=async()=>({did:{value:did},sdk,trustAnchorConfigured:true,client:{executeAndDecode:async request=>{args=request;return {reviewId:w.id,planDigest:w.plan.digest,decision:w.plan.decision,route:'queue_for_finance_review'};}}});
  const result=await sandboxReview(w.plan,w.id,{env,session});
  assert.equal(args.contract_id,'z:'+'a'.repeat(40)+':intentsync-integrity');assert.equal(args.contract_version,REVIEW_VERSION);assert.equal(args.function_name,'review');
  assert.deepEqual(args.input.facts,w.plan.input);assert.equal(result.contractExecuted,true);
- const corrupt=async()=>({did:{value:did},client:{executeAndDecode:async()=>({reviewId:w.id,planDigest:w.plan.digest,decision:'blocked',route:'reject_request'})}});
+ assert.equal(result.registeredArtifactVerified,true);assert.equal(result.contract.sha256,manifest.sha256);
+ const corrupt=async()=>({did:{value:did},sdk,trustAnchorConfigured:true,client:{executeAndDecode:async()=>({reviewId:w.id,planDigest:w.plan.digest,decision:'blocked',route:'reject_request'})}});
  await assert.rejects(sandboxReview(w.plan,w.id,{env,session:corrupt}),/did not match/);
+ const mismatchedSdk={...sdk,TenantClient:class{tenant={me:async()=>{}};contracts={versions:async()=>[{name,version:manifest.version,wasm_sha256:'b'.repeat(64)}]}}};
+ await assert.rejects(sandboxReview(w.plan,w.id,{env,session:async()=>({...await session(),sdk:mismatchedSdk,client:{executeAndDecode:async()=>assert.fail('must not execute mismatched artifact')}})}),/does not match/);
 });
 test('receipt write failure is not reported as successful execution',async()=>{
  const w=newReview();const result=await finalizeReview(w,confirm(w),{record:async()=>{throw Error('disk unavailable')}});

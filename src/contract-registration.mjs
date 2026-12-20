@@ -31,5 +31,5 @@ export async function inspectIntegrityRegistration({path,digest,version,session=
  const row=rows[0];
  if(row&&row.name!==name)throw Error('Remote contract name mismatch');
  if(row&&!/^[a-f0-9]{64}$/.test(row.wasm_sha256||''))throw Error('Remote WASM digest unavailable');
- return {environment:'sandbox',version,registered:!!row,artifactMatches:!!row&&row.wasm_sha256===artifact.digest,digest:artifact.digest,remoteDigest:row?.wasm_sha256||null,contractExecuted:false};
+ return {environment:'sandbox',name,version,registered:!!row,artifactMatches:!!row&&row.wasm_sha256===artifact.digest,digest:artifact.digest,remoteDigest:row?.wasm_sha256||null,contractExecuted:false};
 }
