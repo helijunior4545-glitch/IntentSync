@@ -1,0 +1,9 @@
+// Minimal functional ABI subset of Terminal 3 host:tenant@2.0.0.
+// Source: Terminal-3/agent-vault-starter, tree f6eb2ea55092c69f0fc3008848a4f6691c398c73.
+package host:tenant@2.0.0;
+interface tenant-context {
+    tenant-did: func() -> list<u8>;
+    calling-user-did: func() -> option<list<u8>>;
+    authenticated-did: func() -> option<list<u8>>;
+    is-delegated: func() -> bool;
+}

@@ -1,0 +1,22 @@
+# Private review pilot — not live
+The objective is to evaluate a fixed payment-review policy within Terminal 3, rather than disclosing the private record to an AI agent. This source release must build, be packaged with its CI provenance, and be registered and verified on testnet before use.
+
+## Interface contract
+
+Use the authenticated subject DID, never a DID provided in the JSON. The private map is named `z:<tenant hex DID>:intentsync-private-review`. The map key is the lowercase ASCII hex of the 20-byte host-supplied subject DID. The host performs its own delegation and storage gates; the guest additionally requires authenticated identity and rejects delegated writes/deletes.
+
+- `store`: owner-only; exact object with `reference` (random lowercase UUID v4), `amountCents`, `limitCents` (positive safe integers), `currency` (USD/EUR/GBP/BRL), `invoiceVerified` and `vendorVerified` (booleans). One active case per owner; another store is refused until the owner deletes it.
+- `review`: authenticated owner or properly delegated agent; exact object with `reference`. Returns only the reference, schema, decision, route, owner-asserted policy marker and `paymentExecuted:false`. No arbitrary rule predicates or raw-value read.
+- `forget`: owner-only, exact reference. Removes the current record if the reference matches. This is a logical deletion, not a claim of cryptographic erasure of all historical ledger data.
+
+Use only the generic-input `input` channel. No personal values or private facts in errors or logs. The three recommended routes match the existing IntentSync policy; no payment or downstream queue action occurs inside the contract.
+
+## Provisioning gates
+1. Build and test with `cargo test --lib`, `cargo build --release --target wasm32-wasip2` and `wasm-tools validate`. Inspect the emitted WIT and record the immutable artifact digest and source commit from CI.
+2. Register the reviewed artifact under a separate contract name/version; reconcile its remote digest before issuing invitations or grants. Use the exact tenant contract ID for the map ACL.
+3. Through the tenant administration API, create a private map with the tail above, reader and writer ACLs restricted to that exact contract. Inspect existing ACLs; never silently replace them. Tenant-level administrators may still have control-plane access; the ACL is not a claim of protection against a malicious tenant administrator.
+4. The actual data owner must authenticate privately and store a synthetic record. The agent has a separate authenticated identity and only the member's explicit, expiring `review` delegation and applicable organisation authorization. Never grant `store`, `forget`, wildcard functions, extra scopes or egress to the agent.
+5. Verify owner store, owner review, authorized delegated review, a different owner's inability to access the record, denied agent store/delete, denied altered reference/threshold, denied revoked/expired delegation, owner forget, and denial after forget. Test whether the SDK and host accept the exact ABI and map ACLs, and record genuine node logs. Abort on uncertain writes; never retry automatically.
+6. Keep synthetic/operator calls outside traction reporting. Real-user onboarding and usage reporting remain separate work. Never use this pilot for real payment execution.
+
+The host interface signatures are abridged from the public Terminal 3 agent-vault-starter WIT packages at tree `f6eb2ea55092c69f0fc3008848a4f6691c398c73` (host:interfaces@2.4.0, host:tenant@2.0.0; upstream Cargo manifest declares Apache-2.0). Only the required imports are declared. The live component compatibility, storage atomicity, and delegated-read behavior must be demonstrated on the pinned target network; native unit tests alone do not prove them.

@@ -1,0 +1,18 @@
+package intentsync:private-review@0.1.0;
+
+world private-review {
+  import host:tenant/tenant-context@2.0.0;
+  import host:interfaces/kv-store@2.4.0;
+  export contracts;
+}
+
+interface contracts {
+  record generic-input {
+    input: option<list<u8>>,
+    user-profile: option<list<u8>>,
+    context: option<list<u8>>,
+  }
+  store: func(req: generic-input) -> result<list<u8>, string>;
+  review: func(req: generic-input) -> result<list<u8>, string>;
+  forget: func(req: generic-input) -> result<list<u8>, string>;
+}

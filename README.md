@@ -54,6 +54,17 @@ The SDK uses `discoverWhoami` to verify the agent's identity and `invoke` with t
 
 This path does **not** store any private customer record inside a vault yet. Do not use real invoices, personal data or commercial payment instructions until data-owner onboarding, private data storage and selective-disclosure contract behavior are implemented and verified. Reconcile real pilot adoption with the Terminal 3 activity log, distinguishing developer smoke calls from real participant use.
 
+### Private review component (source and CI only; not registered)
+
+A separate Rust component, `contracts/private-review`, is intended for the next owner-authorized pilot. It is not the already-released integrity component and is not yet enabled in the web UI, bundled in the OCI image, or verified on a live Terminal 3 node.
+
+- The actual owner submits a structured payment record from their own authenticated Terminal 3 session, without sending the values through IntentSync or an LLM. One active case per owner is supported in this pilot.
+- The host supplies the authenticated actor and subject DIDs; direct owner calls alone may store or delete. The key is the subject's encoded DID and the contract rejects subjectless calls, spoofed input fields, overwrites, and mismatched references.
+- A delegated agent receives only the UUID reference, policy decision and recommended route, schema, owner-asserted policy marker and a false payment-executed flag. The review accepts a reference only: no caller-defined thresholds, identity overrides, raw-value read, list, logging, or HTTP egress.
+- The amount, limit, currency and verification flags are **owner assertions**, not verified invoice, vendor or authoritative enterprise policy data. The decision is not payment authorization. Do not submit actual financial or personal data while this is a source-only pilot.
+
+The contract uses the Terminal 3 host ABI versions from the official [agent-vault starter](https://github.com/Terminal-3/agent-vault-starter/tree/f6eb2ea55092c69f0fc3008848a4f6691c398c73), with minimal interface declarations and original IntentSync rule logic. The upstream starter declares Apache-2.0 in its Cargo manifest. See the [contract runbook](contracts/private-review/README.md) for the exact map, grant and verification conditions. CI compiles and validates the independent component; no live registration or calls are performed by CI.
+
 ## API lifecycle
 
 - POST /api/reason: compile explicit payment-review facts via AI.

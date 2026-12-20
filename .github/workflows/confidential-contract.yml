@@ -34,3 +34,22 @@ jobs:
           path: contract-artifact/
           if-no-files-found: error
           retention-days: 7
+      - name: Compile and test private review component
+        working-directory: contracts/private-review
+        run: |
+          set -euo pipefail
+          cargo test --lib
+          cargo build --release --target wasm32-wasip2
+          wasm=target/wasm32-wasip2/release/intentsync_private_review.wasm
+          wasm-tools validate "$wasm"
+          wasm-tools component wit "$wasm"
+          mkdir -p ../../private-review-artifact
+          cp "$wasm" ../../private-review-artifact/
+          cd ../../private-review-artifact
+          sha256sum intentsync_private_review.wasm > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: private-review-${{ github.sha }}
+          path: private-review-artifact/
+          if-no-files-found: error
+          retention-days: 7

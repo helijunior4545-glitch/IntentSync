@@ -1,0 +1,8 @@
+// Minimal functional ABI subset of Terminal 3 host:interfaces@2.4.0.
+// Source: Terminal-3/agent-vault-starter, tree f6eb2ea55092c69f0fc3008848a4f6691c398c73.
+package host:interfaces@2.4.0;
+interface kv-store {
+    get: func(map-name: string, key: list<u8>) -> result<option<list<u8>>, string>;
+    put: func(map-name: string, key: list<u8>, value: list<u8>) -> result<_, string>;
+    delete: func(map-name: string, key: list<u8>) -> result<bool, string>;
+}
