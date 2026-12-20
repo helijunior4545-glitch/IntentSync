@@ -10,7 +10,7 @@ permissions:
 jobs:
   build-test-publish:
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -19,6 +19,23 @@ jobs:
         with:
           node-version: "22"
       - run: node --test
+      - name: Build and package private review component from this revision
+        run: |
+          set -euo pipefail
+          rustup target add wasm32-wasip2
+          cargo test --manifest-path contracts/private-review/Cargo.toml --lib
+          cargo build --manifest-path contracts/private-review/Cargo.toml --release --target wasm32-wasip2
+          cargo install wasm-tools --version 1.245.1 --locked
+          WASM=contracts/private-review/target/wasm32-wasip2/release/intentsync_private_review.wasm
+          wasm-tools validate "$WASM"
+          wasm-tools component wit "$WASM"
+          node scripts/package-private-review.mjs "$WASM" "$GITHUB_SHA" "$GITHUB_RUN_ID"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: private-release-${{ github.sha }}
+          path: contracts/private-release/
+          if-no-files-found: error
+          retention-days: 7
       - name: Build and verify ARM64
         run: |
           set -euo pipefail
@@ -35,6 +52,7 @@ jobs:
           docker run -d --name intentsync-ci --read-only --tmpfs /app/data:rw,nosuid,noexec,uid=10001,gid=10001 --cap-drop ALL --security-opt no-new-privileges -p 127.0.0.1:3000:3000 "$IMAGE:$GITHUB_SHA"
           curl --retry 25 --retry-connrefused --retry-all-errors --retry-delay 1 --max-time 5 -fsS http://127.0.0.1:3000/health
           curl -fsS http://127.0.0.1:3000/api/release | grep -Fq "$GITHUB_SHA"
+          curl -fsS http://127.0.0.1:3000/api/release | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const r=JSON.parse(s);if(r.privateContract?.sourceCommit!==process.env.GITHUB_SHA||r.privateContract?.name!=="intentsync-private-review"||r.privateContract.registrationChecked!==false)process.exit(1)})' 
           test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:3000/api/execute)" = 400
           curl -fsS -H 'Content-Type: application/json' -d '{"operation":"sha256","text":"hello"}' http://127.0.0.1:3000/api/execute | grep -q '2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824'
       - name: Publish tested ARM64 digest and commit status

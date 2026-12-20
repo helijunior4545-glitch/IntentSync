@@ -1,5 +1,5 @@
-# Private review pilot — not live
-The objective is to evaluate a fixed payment-review policy within Terminal 3, rather than disclosing the private record to an AI agent. This source release must build, be packaged with its CI provenance, and be registered and verified on testnet before use.
+# Private review pilot — live verification pending
+The objective is to evaluate a fixed payment-review policy within Terminal 3, rather than disclosing the private record to an AI agent. The Studio workflow builds and packages this component with its current CI provenance. It must be registered and verified on testnet before use. See the root README for the operator, owner and agent CLI sequence.
 
 ## Interface contract
 
@@ -9,7 +9,7 @@ Use the authenticated subject DID, never a DID provided in the JSON. The private
 - `review`: authenticated owner or properly delegated agent; exact object with `reference`. Returns only the reference, schema, decision, route, owner-asserted policy marker and `paymentExecuted:false`. No arbitrary rule predicates or raw-value read.
 - `forget`: owner-only, exact reference. Removes the current record if the reference matches. This is a logical deletion, not a claim of cryptographic erasure of all historical ledger data.
 
-Use only the generic-input `input` channel. No personal values or private facts in errors or logs. The three recommended routes match the existing IntentSync policy; no payment or downstream queue action occurs inside the contract.
+Consume only the generic-input `input` channel. Ignore node-minted DynamicContext; authorization uses only host identity functions. No personal values or private facts in errors or logs. The three recommended routes match the existing IntentSync policy; no payment or downstream queue action occurs inside the contract.
 
 ## Provisioning gates
 1. Build and test with `cargo test --lib`, `cargo build --release --target wasm32-wasip2` and `wasm-tools validate`. Inspect the emitted WIT and record the immutable artifact digest and source commit from CI.

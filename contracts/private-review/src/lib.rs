@@ -112,7 +112,9 @@ mod guest {
         Ok((format!("z:{}:{}", hex_id(&tenant), MAP_TAIL), key))
     }
     fn input(req: &GenericInput) -> Result<&[u8], String> {
-        if req.user_profile.is_some() || req.context.is_some() { return Err("unexpected_input_channel".into()); }
+        // The node may supply trusted DynamicContext; it is not needed here.
+        // Authorization comes only from tenant-context host functions.
+        if req.user_profile.is_some() { return Err("unexpected_input_channel".into()); }
         req.input.as_deref().ok_or_else(|| "invalid_input".into())
     }
     fn encode<T: Serialize>(value: &T) -> Result<Vec<u8>, String> {

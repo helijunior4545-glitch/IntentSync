@@ -45,21 +45,21 @@ export async function resolvePilotAgent({sdk,env=process.env}){
 
 // Run only by the data owner, with their own credential and their express choice.
 // updateMemberDelegation merges one grant; do not replace the whole document.
-export async function grantPilotReview({env=process.env,session=sandboxSession,now=()=>Math.floor(Date.now()/1000)}={}){
+export async function grantPilotReview({env=process.env,session=sandboxSession,now=()=>Math.floor(Date.now()/1000),contractPattern=CONTRACT,version=REVIEW_VERSION,exclusive=false}={}){
  const owner=requireValue(env.T3N_PILOT_OWNER_DID,DID,'owner_did_missing');
  const agent=requireValue(env.T3N_PILOT_AGENT_DID,DID,'agent_did_missing');
- const contract=requireValue(env.T3N_PILOT_CONTRACT,CONTRACT,'pilot_contract_missing');
+ const contract=requireValue(env.T3N_PILOT_CONTRACT,contractPattern,'pilot_contract_missing');
  if(owner===agent||!env.T3N_PILOT_OWNER_KEY)throw new SandboxStageError('owner_credentials_missing_or_invalid');
  const authenticated=await session({key:env.T3N_PILOT_OWNER_KEY});
  if(authenticated.trustAnchorConfigured!==true||authenticated.did?.value!==owner)throw new SandboxStageError('owner_identity_mismatch');
  const {client}=authenticated;
  const timestamp=now();
- const grant={grantee:agent,contract_id:contract,version_req:'='+REVIEW_VERSION,function:'review',scopes:[],
+ const grant={grantee:agent,contract_id:contract,version_req:'='+version,function:'review',scopes:[],
   allowed_hosts:[],window:{valid_from_secs:timestamp,valid_until_secs:timestamp+3600}};
  const read=async()=>{
   const doc=await step('member_delegation_read',()=>client.getMemberDelegation());
   if(!Array.isArray(doc?.grants))throw new SandboxStageError('member_delegation_response_unconfirmed');
-  return doc.grants.filter(row=>row?.grantee===agent&&row.contract_id===contract&&(row.function==='review'||row.function==='*'));
+  return doc.grants.filter(row=>row?.grantee===agent&&row.contract_id===contract&&(exclusive||row.function==='review'||row.function==='*'));
  };
  const matches=row=>row.function==='review'&&row.version_req===grant.version_req&&
   Array.isArray(row.scopes)&&row.scopes.length===0&&Array.isArray(row.allowed_hosts)&&row.allowed_hosts.length===0&&

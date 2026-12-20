@@ -54,16 +54,49 @@ The SDK uses `discoverWhoami` to verify the agent's identity and `invoke` with t
 
 This path does **not** store any private customer record inside a vault yet. Do not use real invoices, personal data or commercial payment instructions until data-owner onboarding, private data storage and selective-disclosure contract behavior are implemented and verified. Reconcile real pilot adoption with the Terminal 3 activity log, distinguishing developer smoke calls from real participant use.
 
-### Private review component (source and CI only; not registered)
+### Private review component (CI-packaged; live verification pending)
 
-A separate Rust component, `contracts/private-review`, is intended for the next owner-authorized pilot. It is not the already-released integrity component and is not yet enabled in the web UI, bundled in the OCI image, or verified on a live Terminal 3 node.
+A separate Rust component, `contracts/private-review`, is intended for the next owner-authorized pilot. It is independent of the integrity component. The Studio workflow builds, validates and packages it from the exact OCI source revision. It is not enabled in the public web UI or verified on a live Terminal 3 node.
 
 - The actual owner submits a structured payment record from their own authenticated Terminal 3 session, without sending the values through IntentSync or an LLM. One active case per owner is supported in this pilot.
 - The host supplies the authenticated actor and subject DIDs; direct owner calls alone may store or delete. The key is the subject's encoded DID and the contract rejects subjectless calls, spoofed input fields, overwrites, and mismatched references.
 - A delegated agent receives only the UUID reference, policy decision and recommended route, schema, owner-asserted policy marker and a false payment-executed flag. The review accepts a reference only: no caller-defined thresholds, identity overrides, raw-value read, list, logging, or HTTP egress.
-- The amount, limit, currency and verification flags are **owner assertions**, not verified invoice, vendor or authoritative enterprise policy data. The decision is not payment authorization. Do not submit actual financial or personal data while this is a source-only pilot.
+- The amount, limit, currency and verification flags are **owner assertions**, not verified invoice, vendor or authoritative enterprise policy data. The decision is not payment authorization. Do not submit actual financial or personal data while this is an unverified operator-only pilot.
 
-The contract uses the Terminal 3 host ABI versions from the official [agent-vault starter](https://github.com/Terminal-3/agent-vault-starter/tree/f6eb2ea55092c69f0fc3008848a4f6691c398c73), with minimal interface declarations and original IntentSync rule logic. The upstream starter declares Apache-2.0 in its Cargo manifest. See the [contract runbook](contracts/private-review/README.md) for the exact map, grant and verification conditions. CI compiles and validates the independent component; no live registration or calls are performed by CI.
+The contract accepts the node-minted DynamicContext without treating it as identity or input. The contract uses the Terminal 3 host ABI versions from the official [agent-vault starter](https://github.com/Terminal-3/agent-vault-starter/tree/f6eb2ea55092c69f0fc3008848a4f6691c398c73), with minimal interface declarations and original IntentSync rule logic. The upstream starter declares Apache-2.0 in its Cargo manifest. See the [contract runbook](contracts/private-review/README.md) for the exact map, grant and verification conditions. CI compiles and validates the independent component and publishes its manifest and WASM as an artifact and in the OCI image. No live registration or calls are performed by CI.
+
+**Operator sequence after redeploying the current OCI image:**
+
+In the IntentSync application container, first confirm `/api/release` reflects the intended main revision and contains `privateContract`. Existing public demo behavior remains separate.
+
+```sh
+node scripts/t3-private-review.mjs --verify
+node scripts/t3-preflight.mjs --trust-only
+node scripts/t3-preflight.mjs --connect
+node scripts/t3-private-review.mjs --inspect
+```
+
+If inspection confirms that version 0.1.0 is absent, make one explicit registration and map-creation call:
+```sh
+node scripts/t3-private-review.mjs --register=0.1.0
+node scripts/t3-private-review.mjs --inspect
+node scripts/t3-private-review.mjs --inspect-map
+```
+Save the returned numeric contract ID in `T3N_PRIVATE_CONTRACT_ID` and the canonical contract name in `T3N_PILOT_CONTRACT` (the private contract, not the old integrity contract). The map creation uses the ID returned by registration only. If the map or registration fails or the digest is wrong, reconcile through the tenant console; do not repeat registration or automatically change existing permissions. Confirm private visibility and exact one-contract read/write ACLs. The live response schema of `maps.getStatus` must be confirmed; the pilot refuses unrecognized ACLs.
+
+The **actual owner** uses their own private machine, with the same built release (download the source-matched CI artifact and put it in `contracts/private-release`; write the exact artifact source commit to `.build-revision`, then install the pinned SDK). They set their own `T3N_PILOT_OWNER_KEY` and `T3N_PILOT_OWNER_DID`, the separate `T3N_PILOT_AGENT_DID`, the reconciled canonical `T3N_PILOT_CONTRACT` and a new random reference (generate with `node -e "console.log(require('node:crypto').randomUUID())"`, save as `T3N_PRIVATE_REFERENCE`). They must not share their key with the operator or web app. The pilot uses fixed fictional facts; share only the opaque reference and owner DID with the authorized operator.
+
+```sh
+node scripts/t3-private-review.mjs --store-synthetic
+node scripts/t3-private-review.mjs --review-synthetic
+node scripts/t3-private-review.mjs --grant-review
+```
+
+After the organisation administrator confirms the matching narrow organisation-level authorization and the real agent has its own credits, the **operator** sets their tenant credential, separate agent API key and expected DID, owner DID, contract name, registration ID and reference in private configuration, and runs:
+```sh
+node scripts/t3-private-review.mjs --execute-delegated
+```
+The agent receives only the reference. Check the actual activity log and verify negative authorization cases from the runbook. The owner may remove the synthetic case by running `node scripts/t3-private-review.mjs --forget-synthetic` locally; the member grant expires after at most one hour. Reconcile revocation through the owner-controlled platform, never replace unrelated grants. All commands remain operator smoke tests, excluded from adoption. No automatic payment, new account creation, credit funding, or public policy delegation is performed.
 
 ## API lifecycle
 

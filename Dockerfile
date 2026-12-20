@@ -10,7 +10,8 @@ COPY --chown=10001:10001 scripts/ ./scripts/
 COPY --chown=10001:10001 src/ ./src/
 COPY --chown=10001:10001 public/ ./public/
 COPY --chown=10001:10001 contracts/release/ ./contracts/release/
-RUN node scripts/t3-register-bundled.mjs && printf '%s\n' "$INTENTSYNC_REVISION" > /app/.build-revision
+COPY --chown=10001:10001 contracts/private-release/ ./contracts/private-release/
+RUN node scripts/t3-register-bundled.mjs && printf '%s\n' "$INTENTSYNC_REVISION" > /app/.build-revision && node scripts/t3-private-review.mjs --verify
 USER 10001:10001
 EXPOSE 3000
 CMD ["node","src/server.mjs"]

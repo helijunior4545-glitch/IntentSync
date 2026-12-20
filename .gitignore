@@ -1,6 +1,9 @@
 node_modules/
+contracts/private-release/
+contracts/*/target/
+.build-revision
+.artifact/
 .env
 .env.*
 !.env.example
-
 data/

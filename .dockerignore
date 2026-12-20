@@ -1,5 +1,10 @@
 .git
-.env*
+.artifact
 node_modules
+contracts/integrity
+contracts/private-review
+test
+.env
+.env.*
 data
 contracts/**/target
