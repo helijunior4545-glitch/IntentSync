@@ -1,6 +1,8 @@
 // A first-party sandbox user session. No raw wallet keys, caller-supplied DIDs,
 // or arbitrary case facts. Authentication and remote authorization are separate.
 import {randomUUID} from 'node:crypto';
+import {StorageUnavailable} from './storage-error.mjs';
+import {executeOwnerReview} from './delegated-review.mjs';
 import {sandboxTrustAnchor} from './terminal3.mjs';
 import {ownerPrivateOperation,grantPrivateReview,checkPrivatePilot} from './private-pilot.mjs';
 const DID=/^did:t3n:[a-f0-9]{40}$/;
@@ -47,7 +49,7 @@ export async function startSdkOwnerLogin(config,email,{load=()=>import('@termina
  }};
 }
 export function createOwnerOnboarding({env=process.env,now=Date.now,startLogin=startSdkOwnerLogin,
- store=ownerPrivateOperation,grant=grantPrivateReview,preflight=checkPrivatePilot}={}){
+ store=ownerPrivateOperation,grant=grantPrivateReview,preflight=checkPrivatePilot,storage,execute=executeOwnerReview}={}){
  const flows=new WeakMap();
  const config=ownerAuthConfig(env);
  function drop(state){
@@ -63,7 +65,11 @@ export function createOwnerOnboarding({env=process.env,now=Date.now,startLogin=s
  function status(state,workspace){
   const f=current(state,workspace);
   const memberGrantVerified=!!f?.grantExpiresAt&&f.grantExpiresAt*1000>now();
-  return {...NO_PROOF,enabled:config.enabled,status:!config.enabled?'disabled':!workspace?'workspace_required':f?.phase||'ready',
+  return {...NO_PROOF,delegatedEnabled:config.enabled&&env.T3N_OWNER_DELEGATED_ENABLED==='1'&&!!storage,
+   organisationGrantVerified:f?.execution?.organisationGrantVerified===true,
+   delegatedInvocationVerified:f?.execution?.delegatedInvocationVerified===true,
+   activityLogReconciled:f?.execution?.activityLogReconciled===true,
+   execution:f?.execution||null,enabled:config.enabled,status:!config.enabled?'disabled':!workspace?'workspace_required':f?.phase||'ready',
    reason:config.enabled?null:config.reason,ownerIdentityVerified:!!f?.auth,
    ...(f?.auth?{ownerDid:f.auth.did.value,reference:f.reference||null,agentDid:config.agent,contract:config.contract}:{}),
    stored:f?.stored===true,mapAclVerified:f?.mapAclVerified===true,memberGrantVerified,
@@ -135,6 +141,22 @@ export function createOwnerOnboarding({env=process.env,now=Date.now,startLogin=s
     if(result.memberGrantVerified!==true||!Number.isSafeInteger(result.grantExpiresAt)||result.grantExpiresAt*1000<=now())throw Error();
     f.grantExpiresAt=result.grantExpiresAt;f.phase='granted';delete f.uncertainOp;
    }catch{fail(409,'Owner delegation unconfirmed. Reconcile existing grants before retrying.');}
+  }else if(operation==='execute'){
+   if(env.T3N_OWNER_DELEGATED_ENABLED!=='1'||!storage)fail(503,'Delegated execution is not enabled.');
+   if(f.phase!=='granted'||!f.stored||!f.grantExpiresAt||f.grantExpiresAt*1000<=now())fail(409,'A confirmed fictional record and a current owner delegation are required.');
+   let result;
+   try{result=await execute({env:scopedEnv(f),authenticatedOwner:f.auth,workspace,storage,stillCurrent:()=>current(state,workspace)===f,now});}
+   catch(error){
+    // No retry after journal uncertainty; a durable pending claim will block it.
+    if(['journal_unconfirmed','claim_conflict'].includes(error?.diagnostic)||error instanceof StorageUnavailable){
+     f.phase='unconfirmed';f.uncertainOp='execute';
+     fail(409,'Execution ledger unconfirmed. Check stored evidence before any further operations.');
+    }
+    fail(503,'Delegated review preflight unavailable. Confirm the organisation grant, owner grant and contract readiness.');
+   }
+   f.execution=result;
+   if(result.status==='completed'){f.phase='executed';}
+   else {f.phase='unconfirmed';f.uncertainOp='execute';}
   }else if(operation==='reconcile'){
    if(f.phase!=='unconfirmed'||!['store','grant'].includes(f.uncertainOp))fail(409,'This operation requires operator reconciliation.');
    try{
@@ -150,7 +172,7 @@ export function createOwnerOnboarding({env=process.env,now=Date.now,startLogin=s
     delete f.uncertainOp;
    }catch{fail(409,'Remote state remains unconfirmed. No write was repeated.');}
   }else if(operation==='forget'){
-   if(!['stored','granted'].includes(f.phase))fail(409,'Only a confirmed synthetic record can be removed.');
+   if(!['stored','granted','executed'].includes(f.phase))fail(409,'Only a confirmed synthetic record can be removed.');
    f.uncertainOp='forget';f.phase='unconfirmed';
    try{
     const result=await store('forget',{env:scopedEnv(f),authenticatedOwner:f.auth});

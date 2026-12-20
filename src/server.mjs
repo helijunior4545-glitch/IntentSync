@@ -14,12 +14,12 @@ import {workspaceEvidenceScope,resetWorkspaceSession,summarizeWorkspace} from '.
 import {createRuntimeStorage,StorageUnavailable} from './storage.mjs';
 import {workspaceIntegration} from './workspace-integration.mjs';
 import {createOwnerOnboarding,OwnerFlowError} from './owner-onboarding.mjs';
-const owner=createOwnerOnboarding();
 const release=await releaseInfo();
 const storage=createRuntimeStorage();
+const owner=createOwnerOnboarding({storage});
 const workspaceMutations=new Set();
 const assets=new Map(await Promise.all([['/','index.html','text/html; charset=utf-8'],['/workspace.css','workspace.css','text/css; charset=utf-8'],['/workspace.js','workspace.js','text/javascript; charset=utf-8']].map(async([url,file,type])=>[url,{type,body:await readFile(new URL('../public/'+file,import.meta.url))}])));
-const writes=new Set(['/api/execute','/api/intent','/api/payment-review','/api/reason','/api/clarify','/api/review/finalize','/api/workspaces/create','/api/workspaces/restore','/api/workspaces/leave','/api/workspaces/policy','/api/workspace/check',...['start','finish','store','grant','reconcile','forget','leave'].map(op=>'/api/owner/'+op)]);
+const writes=new Set(['/api/execute','/api/intent','/api/payment-review','/api/reason','/api/clarify','/api/review/finalize','/api/workspaces/create','/api/workspaces/restore','/api/workspaces/leave','/api/workspaces/policy','/api/workspace/check',...['start','finish','store','grant','execute','reconcile','forget','leave'].map(op=>'/api/owner/'+op)]);
 const json=(res,status,data)=>{res.statusCode=status;res.setHeader('Content-Type','application/json; charset=utf-8');return res.end(JSON.stringify(data));};
 const bad=(res,status,error)=>json(res,status,{error});
 function isOriginAllowed(req){
@@ -72,6 +72,11 @@ createServer(async(req,res)=>{
     const {available,...report}=await terminal3Status();return json(res,report.authenticated?200:503,report);
    }
    const workspace=await workspaceFor(session),scope=evidenceScope(session,workspace);
+   if(req.url==='/api/owner/evidence'){
+    if(!workspace)return bad(res,401,'Open a workspace first.');
+    const runs=await (await storage.requireReady()).listPilotRuns(workspace.id);
+    return json(res,200,{schema:'intentsync.delegated-evidence.v1',syntheticOnly:true,countsTowardAdoption:false,runs});
+   }
    if(req.url==='/api/review/current')return json(res,200,{workflow:reviewView(session.state.review),plan:session.state.review?.plan||null});
    if(req.url==='/api/review/cases'){await storage.requireReady();return json(res,200,{cases:await storage.listReviewCases(scope)});}
    if(req.url.startsWith('/api/evidence/')){await storage.requireReady();try{return json(res,200,await storage.retrieve(req.url.slice(14),scope));}catch(error){if(error instanceof StorageUnavailable)throw error;return bad(res,404,'Receipt unavailable or invalid');}}

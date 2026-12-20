@@ -92,3 +92,18 @@ test('SDK adapter requires attestation and matching whoami; never falls back to 
  assert.equal((await pending.finish('123456')).did.value,owner);assert.deepEqual(events,['sandbox','testnet']);
  let started=false;await assert.rejects(startSdkOwnerLogin(ownerAuthConfig(config),'person@example.com',{load:async()=>({...sdk,createAttestedTlsFetch:()=>{throw Error('no quote');},UserSession:{start:async()=>{started=true;}}})}));assert.equal(started,false);
 });
+test('browser delegated execution requires explicit confirmation, owner grant and feature enablement',async()=>{
+ let calls=0;
+ const f=fixture({env:{...config,T3N_OWNER_DELEGATED_ENABLED:'1'},storage:{},execute:async p=>{
+  calls++;assert.equal(p.authenticatedOwner,f.auth);assert.equal(p.env.T3N_PILOT_OWNER_KEY,undefined);assert.equal(p.env.T3N_PILOT_OWNER_DID,owner);
+  assert.equal(p.stillCurrent(),true);return {id:'a'.repeat(64),status:'completed',organisationGrantVerified:true,delegatedInvocationVerified:true,activityLogReconciled:false};
+ }});
+ await f.signIn();await f.storeCase();
+ await assert.rejects(f.act('execute',{confirm:true}),{status:409});
+ await f.act('grant',{confirm:true});
+ await assert.rejects(f.act('execute',{confirm:true,reference:'override'}),{status:400});
+ const result=await f.act('execute',{confirm:true});assert.equal(result.status,'executed');assert.equal(result.delegatedInvocationVerified,true);assert.equal(result.organisationGrantVerified,true);assert.equal(result.countsTowardAdoption,false);
+ await assert.rejects(f.act('execute',{confirm:true}),{status:409});assert.equal(calls,1);
+ assert.equal((await f.act('forget',{confirm:true})).status,'deleted');
+ const disabled=fixture();await disabled.signIn();await disabled.storeCase();await disabled.act('grant',{confirm:true});await assert.rejects(disabled.act('execute',{confirm:true}),{status:503});
+});

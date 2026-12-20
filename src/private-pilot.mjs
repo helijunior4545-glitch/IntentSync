@@ -54,7 +54,7 @@ function validateMap(status,id){
     status.readers.only.length!==1||status.writers.only.length!==1||
     status.readers.only[0]!==id||status.writers.only[0]!==id)fail('private_map_acl_unconfirmed');
 }
-async function preparePrivatePilot({env=process.env,verify=verifyPrivateDeployment,resolveAgent=resolvePilotAgent,allowStatusOnly=false}={}){
+export async function preparePrivatePilot({env=process.env,verify=verifyPrivateDeployment,resolveAgent=resolvePilotAgent,allowStatusOnly=false}={}){
  const {owner,contract,reference,tenant}=parameters(env);
  const expectedAgent=requireValue(env.T3N_PILOT_AGENT_DID,DID,'agent_did_missing');
  if(expectedAgent===owner||expectedAgent===tenant)fail('identity_separation_required');
@@ -87,7 +87,12 @@ export async function checkPrivatePilot({syntheticStatusCheck=false,...options}=
 export async function runPrivatePilot({syntheticMapConfirmation,...options}={}){
  const explicitSynthetic=syntheticMapConfirmation!==undefined;
  if(explicitSynthetic&&!/^[a-f0-9]{64}$/.test(syntheticMapConfirmation||''))fail('invalid_synthetic_confirmation');
- const {owner,contract,reference,deployment,agent,mapAclVerified,syntheticConfirmation}=await preparePrivatePilot({...options,allowStatusOnly:explicitSynthetic});
+ const context=await preparePrivatePilot({...options,allowStatusOnly:explicitSynthetic});
+ return invokePreparedPrivatePilot(context,{syntheticMapConfirmation});
+}
+export async function invokePreparedPrivatePilot({owner,contract,reference,deployment,agent,mapAclVerified,syntheticConfirmation},{syntheticMapConfirmation}={}){
+ const explicitSynthetic=syntheticMapConfirmation!==undefined;
+ if(!mapAclVerified&&(!explicitSynthetic||!syntheticConfirmation||syntheticConfirmation!==syntheticMapConfirmation))fail('synthetic_confirmation_mismatch');
  if(explicitSynthetic&&(!syntheticConfirmation||syntheticConfirmation!==syntheticMapConfirmation))fail('synthetic_confirmation_mismatch');
  // The agent receives only the opaque reference, not the amount or thresholds.
  const startedAtMs=Date.now();

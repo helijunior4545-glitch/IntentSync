@@ -161,6 +161,8 @@ def run(browser, origin, width, height, touch, screenshot_dir=None):
     expect(page.locator("#gate-owner")).to_have_text("Not enabled")
     expect(page.locator("#gate-execution")).to_have_text("Not verified")
     assert not page.locator("#owner-login").is_visible()
+    assert not page.locator("#owner-execute").is_visible()
+    assert page.evaluate("fetch('/api/owner/evidence').then(r=>r.status)") == 401
     page.locator("#integration-check").click()
     expect(page.locator("#integration-state")).to_have_text("not configured")
     wait_ready(page)
@@ -201,6 +203,12 @@ def run(browser, origin, width, height, touch, screenshot_dir=None):
     wait_ready(page)
     expect(page.locator("#policy-caption")).to_contain_text("Workspace policy")
     assert receipt_count(page) == 0
+    nav(page, "trust")
+    expect(page.locator("#owner-evidence-count")).to_have_text("0")
+    ledger = page.evaluate("fetch('/api/owner/evidence').then(r=>r.json())")
+    assert ledger["syntheticOnly"] is True and ledger["countsTowardAdoption"] is False and ledger["runs"] == []
+    assert not page.locator("#owner-execute").is_visible()
+    no_overflow(page, "workspace evidence")
     assert not errors, errors
     assert not external_requests, external_requests
     context.close()

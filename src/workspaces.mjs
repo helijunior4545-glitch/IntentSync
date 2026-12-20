@@ -2,6 +2,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {mkdirSync} from 'node:fs';
 import {dirname,join} from 'node:path';
 import {createHash,randomBytes,randomUUID} from 'node:crypto';
+import {validPilotScope} from './delegated-review.mjs';
 export const hashWorkspaceKey=value=>createHash('sha256').update(value).digest('hex');
 const currencies=new Set(['USD','EUR','GBP','JPY','BRL']);
 const exact=(value,keys)=>value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).sort().join(',')===keys;
@@ -24,10 +25,20 @@ export function openWorkspaceStore(path=process.env.WORKSPACE_DB_PATH||join(proc
  const db=new DatabaseSync(path);
  try{db.exec(`PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL;
  CREATE TABLE IF NOT EXISTS workspaces(id TEXT PRIMARY KEY, name TEXT NOT NULL, key_hash TEXT UNIQUE NOT NULL,
- created_at TEXT NOT NULL,currency TEXT NOT NULL,limit_cents INTEGER NOT NULL,revision INTEGER NOT NULL CHECK(revision>0)); BEGIN IMMEDIATE; ROLLBACK;`);}
+ created_at TEXT NOT NULL,currency TEXT NOT NULL,limit_cents INTEGER NOT NULL,revision INTEGER NOT NULL CHECK(revision>0));
+ CREATE TABLE IF NOT EXISTS pilot_runs(id TEXT PRIMARY KEY,workspace TEXT NOT NULL,status TEXT NOT NULL CHECK(status IN ('pending','completed','unconfirmed')),created_at TEXT NOT NULL,payload TEXT NOT NULL);
+ CREATE INDEX IF NOT EXISTS pilot_runs_workspace ON pilot_runs(workspace,created_at DESC);
+ BEGIN IMMEDIATE; ROLLBACK;`);}
  catch(error){db.close();throw error;}
  const get=id=>workspaceView(db.prepare('SELECT id,name,created_at,currency,limit_cents,revision FROM workspaces WHERE id=?').get(id));
- return {get,close:()=>db.close(),create(input){
+ const scope=(workspace,key)=>{if(!validPilotScope(workspace,key))throw Error('Invalid pilot scope');};
+ return {get,close:()=>db.close(),
+ getPilotRun(workspace,key){scope(workspace,key);const row=db.prepare('SELECT payload FROM pilot_runs WHERE workspace=? AND id=?').get(workspace,key);return row?JSON.parse(row.payload):null;},
+ listPilotRuns(workspace){scope(workspace,'0'.repeat(64));return db.prepare('SELECT payload FROM pilot_runs WHERE workspace=? ORDER BY created_at DESC,id LIMIT 50').all(workspace).map(row=>JSON.parse(row.payload));},
+ claimPilotRun(workspace,key,payload){scope(workspace,key);return db.prepare("INSERT INTO pilot_runs VALUES(?,?,'pending',?,?) ON CONFLICT(id) DO NOTHING").run(key,workspace,payload.createdAt,JSON.stringify(payload)).changes===1;},
+ finishPilotRun(workspace,key,payload){scope(workspace,key);if(!['completed','unconfirmed'].includes(payload.status))throw Error('Invalid pilot state');return db.prepare("UPDATE pilot_runs SET status=?,payload=? WHERE workspace=? AND id=? AND status='pending'").run(payload.status,JSON.stringify(payload),workspace,key).changes===1;},
+ auditPilotRun(workspace,key,payload){scope(workspace,key);return db.prepare("UPDATE pilot_runs SET payload=? WHERE workspace=? AND id=? AND status='completed'").run(JSON.stringify(payload),workspace,key).changes===1;},
+ create(input){
   const {name,policy,id,accessKey}=newWorkspace(input);
   if(db.prepare('SELECT count(*) AS n FROM workspaces').get().n>=5000)throw Error('Workspace capacity reached');
   db.prepare('INSERT INTO workspaces VALUES(?,?,?,?,?,?,?)').run(id,name,hashWorkspaceKey(accessKey),new Date().toISOString(),policy.currency,policy.limitCents,1);

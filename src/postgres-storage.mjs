@@ -1,9 +1,12 @@
+import {validPilotScope} from './delegated-review.mjs';
 import {StorageUnavailable} from './storage-error.mjs';
 import {hashWorkspaceKey,newWorkspace,validWorkspaceKey,workspaceUpdate,workspaceView} from './workspaces.mjs';
 import {makeReceipt,makeReviewReceipt,verifyReceipt,validReceiptId,reviewCase,sortCases} from './evidence.mjs';
 
 const WORKSPACES='public.intentsync_workspaces';
 const RECEIPTS='public.intentsync_receipts';
+const PILOTS='public.intentsync_pilot_runs';
+const pilotScope=(workspace,key)=>{if(!validPilotScope(workspace,key))throw Error('Invalid pilot scope');};
 const FIELDS='id,name,created_at,currency,limit_cents,revision';
 const scopeValid=scope=>typeof scope==='string'&&/^(?:[a-f0-9]{64}|workspace-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/.test(scope);
 function requireScope(scope){if(!scopeValid(scope))throw Error('Invalid evidence scope');}
@@ -18,6 +21,11 @@ const schema=`
   id uuid PRIMARY KEY, scope text NOT NULL, payload text NOT NULL,
   review_id uuid, created_at text NOT NULL, UNIQUE(scope,review_id)
  );
+ CREATE TABLE IF NOT EXISTS ${PILOTS} (
+  id text PRIMARY KEY, workspace uuid NOT NULL, status text NOT NULL CHECK(status IN ('pending','completed','unconfirmed')),
+  created_at text NOT NULL,payload text NOT NULL
+ );
+ CREATE INDEX IF NOT EXISTS intentsync_pilot_runs_workspace_idx ON ${PILOTS}(workspace,created_at DESC);
  CREATE INDEX IF NOT EXISTS intentsync_receipts_scope_created_idx ON ${RECEIPTS}(scope,created_at DESC);
 `;
 
@@ -65,7 +73,8 @@ export function createPostgresStorage({url,poolFactory,now=Date.now,retryMs=5000
   const {rows:[r]}=await p.query(`SELECT
    has_table_privilege('${WORKSPACES}','SELECT') AND has_table_privilege('${WORKSPACES}','INSERT') AND
    has_table_privilege('${WORKSPACES}','UPDATE') AND has_table_privilege('${RECEIPTS}','SELECT') AND
-   has_table_privilege('${RECEIPTS}','INSERT') AS writable`);
+   has_table_privilege('${RECEIPTS}','INSERT') AND has_table_privilege('${PILOTS}','SELECT') AND
+   has_table_privilege('${PILOTS}','INSERT') AND has_table_privilege('${PILOTS}','UPDATE') AS writable`);
   if(r?.writable!==true)throw Error('Required storage privileges unavailable');
   reported=false;retryAfter=0;
   return {available:true,status:'ready',backend:'postgresql'};
@@ -78,6 +87,12 @@ export function createPostgresStorage({url,poolFactory,now=Date.now,retryMs=5000
  async function requireReady(){if(!(await report()).available)throw new StorageUnavailable();return store;}
  async function query(sql,params=[]){try{return await (await getPool()).query(sql,params);}catch{throw failure();}}
  const store={
+  async getPilotRun(workspace,key){pilotScope(workspace,key);const r=await query(`SELECT payload FROM ${PILOTS} WHERE workspace=$1 AND id=$2`,[workspace,key]);return r.rows[0]?JSON.parse(r.rows[0].payload):null;},
+  async listPilotRuns(workspace){pilotScope(workspace,'0'.repeat(64));const r=await query(`SELECT payload FROM ${PILOTS} WHERE workspace=$1 ORDER BY created_at DESC,id LIMIT 50`,[workspace]);return r.rows.map(row=>JSON.parse(row.payload));},
+  async claimPilotRun(workspace,key,payload){pilotScope(workspace,key);const r=await query(`INSERT INTO ${PILOTS}(id,workspace,status,created_at,payload) VALUES($1,$2,'pending',$3,$4) ON CONFLICT(id) DO NOTHING`,[key,workspace,payload.createdAt,JSON.stringify(payload)]);return r.rowCount===1;},
+  async finishPilotRun(workspace,key,payload){pilotScope(workspace,key);if(!['completed','unconfirmed'].includes(payload.status))throw Error('Invalid pilot state');const r=await query(`UPDATE ${PILOTS} SET status=$1,payload=$2 WHERE workspace=$3 AND id=$4 AND status='pending'`,[payload.status,JSON.stringify(payload),workspace,key]);return r.rowCount===1;},
+  async auditPilotRun(workspace,key,payload){pilotScope(workspace,key);const r=await query(`UPDATE ${PILOTS} SET payload=$1 WHERE workspace=$2 AND id=$3 AND status='completed'`,[JSON.stringify(payload),workspace,key]);return r.rowCount===1;},
+
   async get(id){const r=await query(`SELECT ${FIELDS} FROM ${WORKSPACES} WHERE id=$1`,[id]);return workspaceView(r.rows[0]);},
   async create(input){
    const {name,policy,id,accessKey}=newWorkspace(input);let row;
