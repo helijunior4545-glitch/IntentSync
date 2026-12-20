@@ -120,6 +120,18 @@ def run(browser, origin, width, height, touch, screenshot_dir=None):
     wait_ready(page)
     assert receipt_count(page) == 0
     no_overflow(page, "compiled sample")
+    compose = page.locator(".compose-panel").bounding_box()
+    decision = page.locator(".decision-panel").bounding_box()
+    policy = page.locator(".policy-card").bounding_box()
+    if touch:
+        assert compose["y"] < decision["y"] < policy["y"], "mobile reading axis"
+        assert page.locator(".review-layout .panel-column").first.locator(".decision-panel").count() == 1, "mobile DOM order"
+    else:
+        assert 0 <= policy["y"] - (compose["y"] + compose["height"]) <= 16, "desktop column gap"
+    if width >= 355:
+        amount_y = page.locator('#payment input[name="amount"]').bounding_box()["y"]
+        limit_y = page.locator('#payment input[name="limit"]').bounding_box()["y"]
+        assert abs(amount_y - limit_y) <= 1, "unaligned amount and limit inputs"
     if screenshot_dir:
         page.evaluate("window.scrollTo(0,0)")
         page.screenshot(path=str(screenshot_dir / f"review-{width}.png"))

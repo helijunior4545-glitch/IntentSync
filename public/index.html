@@ -61,7 +61,7 @@
      <div class="step" id="step-confirm"><span class="step-symbol">3</span><div><strong>Confirm</strong><small>Authorize review</small></div></div>
      <div class="step" id="step-evidence"><span class="step-symbol">4</span><div><strong>Evidence</strong><small>Record</small></div></div>
     </div>
-    <div class="review-layout">
+    <div class="review-layout"><div class="panel-column">
      <section class="panel compose-panel"><div class="panel-heading"><h2>New review</h2><span class="tag">Payment policy</span></div>
       <div class="tabs" role="tablist" aria-label="Input method"><button id="tab-intent" role="tab" aria-selected="true" aria-controls="input-intent" tabindex="0">AI intent</button><button id="tab-structured" role="tab" aria-selected="false" aria-controls="input-structured" tabindex="-1">Structured input</button></div>
       <div id="input-intent" role="tabpanel" aria-labelledby="tab-intent">
@@ -78,13 +78,14 @@
        </form>
       </div>
      </section>
+     <section class="panel policy-card"><div class="panel-heading"><div><h2>Active policy</h2><p id="policy-caption">Guest-supplied policy</p></div><button class="button subtle" data-view="settings">Configure</button></div><div id="policy-summary" class="data-rows"></div></section>
+    </div><div class="panel-column">
      <section class="panel decision-panel" id="review-panel" tabindex="-1">
       <div class="panel-heading"><div><h2>Decision &amp; confirmation</h2><p>Review the exact plan before recording.</p></div><span id="review-status" class="tag">Awaiting input</span></div>
       <div id="review" aria-live="polite"><div class="empty"><svg class="empty-icon" aria-hidden="true"><use href="#i-review"/></svg><strong>No decision yet</strong><span>Compile intent or preview a sample.</span></div></div>
      </section>
-     <section class="panel policy-card"><div class="panel-heading"><div><h2>Active policy</h2><p id="policy-caption">Guest-supplied policy</p></div><button class="button subtle" data-view="settings">Configure</button></div><div id="policy-summary" class="data-rows"></div></section>
      <section class="panel evidence-card"><div class="panel-heading"><h2>Latest evidence</h2><button class="button subtle" data-view="evidence">View all</button></div><div id="latest-evidence" class="empty compact">A confirmed review creates an application receipt.</div></section>
-    </div>
+    </div></div>
     <section class="activity-summary" aria-label="Workspace activity"><h2>Workspace activity</h2><div class="metrics">
      <div class="metric"><span>Recorded cases</span><strong id="metric-recorded">—</strong><small>Current workspace</small></div>
      <div class="metric"><span>Exceptions</span><strong id="metric-exceptions">—</strong><small>Human review</small></div>
@@ -107,7 +108,7 @@
      <div class="gate"><svg class="icon" aria-hidden="true"><use href="#i-review"/></svg><div><span>Member grant</span><strong id="gate-grant">Not verified</strong></div></div>
      <div class="gate"><svg class="icon" aria-hidden="true"><use href="#i-trust"/></svg><div><span>Delegated execution</span><strong id="gate-execution">Not verified</strong></div></div>
     </div>
-    <div class="trust-layout">
+    <div class="trust-layout"><div class="panel-column">
      <section class="panel owner-card" id="owner-panel"><div class="panel-heading"><div><h2>Data owner</h2><p>Terminal 3 · sandbox</p></div><span class="tag" id="owner-state">Not checked</span></div>
       <p class="muted" id="owner-note" role="status">Checking owner sign-in availability.</p>
       <button id="owner-open-workspace" class="button primary hidden" data-view="settings">Open a workspace</button>
@@ -117,16 +118,17 @@
       <div id="owner-rows" class="data-rows"></div>
       <p class="muted">Never enter wallet keys or API keys here.</p><details class="safety-details"><summary>Owner security &amp; scope</summary><p>This pilot cannot authorize payments or real private records. Signing out does not revoke a delegation already granted.</p><a class="external" href="https://terminal3.io/products/agent-developer-kit" target="_blank" rel="noopener noreferrer">Terminal 3 onboarding ↗</a></details>
      </section>
-     <section class="panel integration-card">
-      <div class="panel-heading"><div><h2>Terminal 3 integration</h2><p>Read-only service checks</p></div><span class="tag" id="integration-state">Not checked</span></div>
-      <div id="integration-rows" class="data-rows"></div><p class="muted" id="integration-note" role="status">Run a check to confirm current state from the node.</p>
-     </section>
      <section class="panel adoption-card"><div class="panel-heading"><h2>Adoption analytics</h2><span class="tag">Unreconciled</span></div><div class="metrics two">
       <div class="metric mini"><span>Verified unique DIDs</span><strong id="adoption-dids">—</strong><small>Not reconciled</small></div>
       <div class="metric mini"><span>Verified credits</span><strong id="adoption-credits">—</strong><small>Not reconciled</small></div>
       </div><div class="line"><span>Local review receipts</span><strong id="analytics-local">—</strong></div><div class="line"><span>Sandbox review receipts</span><strong id="analytics-remote">—</strong></div><p class="muted">Visitor sessions and synthetic smoke tests do not count as verified adoption.</p></section>
+    </div><div class="panel-column">
+     <section class="panel integration-card">
+      <div class="panel-heading"><div><h2>Terminal 3 integration</h2><p>Read-only service checks</p></div><span class="tag" id="integration-state">Not checked</span></div>
+      <div id="integration-rows" class="data-rows"></div><p class="muted" id="integration-note" role="status">Run a check to confirm current state from the node.</p>
+     </section>
      <section class="panel release-card"><h2>Release diagnostics</h2><p id="release-info" class="muted">Loading release…</p><details><summary>Developer utility</summary><form id="technical"><label>Operation<select id="mode"><option value="execute">Direct SHA-256</option><option value="intent">AI hash intent</option></select></label><label>Public text<textarea id="text" maxlength="8192"></textarea></label><button class="button secondary">Execute utility</button></form><pre id="technical-output" role="status"></pre></details></section>
-    </div>
+    </div></div>
    </section>
    <section id="view-settings" class="view hidden">
     <div class="page-title"><div><h1>Workspace settings</h1><p>Create or reopen a workspace; configure its review policy.</p></div></div>

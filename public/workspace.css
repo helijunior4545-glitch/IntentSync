@@ -51,6 +51,7 @@ a:hover { text-decoration: underline; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .sidebar { grid-column: 1; grid-row: 2; position: sticky; top: var(--header); height: calc(100dvh - var(--header)); padding: 19px 13px 14px; background: var(--sidebar); border-right: 1px solid var(--border-quiet); min-width: 0; display: flex; flex-direction: column; gap: 20px; }
 .workspace-selector { display: flex; align-items: center; text-align: left; gap: 9px; padding: 9px; color: var(--text); background: var(--panel); border: 1px solid var(--border); border-radius: 8px; width: 100%; min-width: 0; }
+.workspace-selector .chevron { display: none; }
 .workspace-selector:hover { border-color: #647d87; }
 .workspace-info { min-width: 0; flex: 1; }
 .workspace-info strong, .workspace-info small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -95,16 +96,17 @@ nav button[aria-current="page"] { color: var(--accent); background: var(--accent
 .step.active .step-symbol, .step.done .step-symbol { color: var(--accent); border-color: #559b8b; background: #263f3c; }
 .step.active strong, .step.done strong { color: var(--accent); }
 .desk-grid, .review-layout, .trust-layout, .settings-layout { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); gap: 13px; align-items: start; min-width: 0; }
-.review-layout { grid-template-areas: "compose decision" "policy evidence"; }
-.compose-panel { grid-area: compose; }
-.decision-panel { grid-area: decision; }
-.policy-card { grid-area: policy; }
-.evidence-card { grid-area: evidence; }
-.trust-layout { grid-template-areas: "owner integration" "adoption release"; }
-.owner-card { grid-area: owner; }
-.integration-card { grid-area: integration; }
-.adoption-card { grid-area: adoption; }
-.release-card { grid-area: release; }
+.review-layout { grid-template-areas: none; }
+.panel-column { display: grid; min-width: 0; gap: 13px; align-content: start; }
+.compose-panel { grid-area: auto; }
+.decision-panel { grid-area: auto; }
+.policy-card { grid-area: auto; }
+.evidence-card { grid-area: auto; }
+.trust-layout { grid-template-areas: none; }
+.owner-card { grid-area: auto; }
+.integration-card { grid-area: auto; }
+.adoption-card { grid-area: auto; }
+.release-card { grid-area: auto; }
 .settings-layout { grid-template-areas: "current create" "policy create" "boundary restore"; }
 .current-card { grid-area: current; }
 .create-card { grid-area: create; }
@@ -135,7 +137,7 @@ input[readonly], select:disabled { background: #1c2b34; color: var(--muted); }
 .checks { display: grid; gap: 5px; margin: 10px 0; }
 .check, .owner-consent { display: flex; align-items: flex-start; gap: 9px; font-weight: 500; margin: 0; font-size: 12px; line-height: 1.5; }
 .check input, .owner-consent input { flex: 0 0 auto; width: 17px; height: 17px; margin: 1px 0 0; accent-color: var(--accent); }
-.field-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.field-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; align-items: end; }
 fieldset { min-width: 0; padding: 0; margin: 0; border: 0; }
 .button { display: inline-flex; justify-content: center; align-items: center; gap: 7px; min-height: 38px; padding: 8px 12px; font-size: 12px; line-height: 1.3; font-weight: 650; border: 1px solid transparent; border-radius: 7px; white-space: normal; text-align: center; text-decoration: none; transition: background-color .13s, border-color .13s; }
 .button .icon { width: 16px; height: 16px; }
@@ -255,6 +257,15 @@ td .button { min-height: 32px; }
   .page-title .button .icon { width: 14px; height: 14px; }
   .panel { padding: 15px; }
   .desk-grid, .review-layout, .trust-layout, .settings-layout { grid-template-columns: minmax(0,1fr); gap: 11px; }
+  .review-layout .panel-column, .trust-layout .panel-column { display: contents; }
+  .compose-panel { grid-area: compose; }
+  .decision-panel { grid-area: decision; }
+  .policy-card { grid-area: policy; }
+  .evidence-card { grid-area: evidence; }
+  .owner-card { grid-area: owner; }
+  .integration-card { grid-area: integration; }
+  .adoption-card { grid-area: adoption; }
+  .release-card { grid-area: release; }
   .review-layout { grid-template-areas: "compose" "decision" "policy" "evidence"; }
   .trust-layout { grid-template-areas: "owner" "integration" "adoption" "release"; }
   .settings-layout { grid-template-areas: "current" "create" "restore" "policy" "boundary"; }
@@ -287,7 +298,7 @@ td .button { min-height: 32px; }
   td:first-child::before { display: none; }
   td:last-child { border-bottom: none; }
   td .button { min-height: 38px; }
-  .page-title .button { max-width: 125px; }
+  .page-title .button { max-width: none; white-space: nowrap; }
   .gate { padding: 9px; gap: 7px; }
   .gate .icon { width: 17px; height: 17px; }
   .gate strong { font-size: 11px; }
