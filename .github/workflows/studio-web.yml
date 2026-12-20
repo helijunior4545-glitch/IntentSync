@@ -55,6 +55,16 @@ jobs:
           curl -fsS http://127.0.0.1:3000/api/release | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const r=JSON.parse(s);if(r.privateContract?.sourceCommit!==process.env.GITHUB_SHA||r.privateContract?.name!=="intentsync-private-review"||r.privateContract.registrationChecked!==false)process.exit(1)})' 
           test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:3000/api/execute)" = 400
           curl -fsS -H 'Content-Type: application/json' -d '{"operation":"sha256","text":"hello"}' http://127.0.0.1:3000/api/execute | grep -q '2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824'
+          curl -fsS http://127.0.0.1:3000/api/readiness | grep -q '"available":true'
+          docker rm -f intentsync-ci
+          # Studio can start with a read-only root and no project data mount.
+          # Liveness must hold; execution and persistent workspace access must not.
+          docker run -d --name intentsync-ci --read-only --cap-drop ALL --security-opt no-new-privileges -p 127.0.0.1:3000:3000 "$IMAGE:$GITHUB_SHA"
+          curl --retry 25 --retry-connrefused --retry-all-errors --retry-delay 1 --max-time 5 -fsS http://127.0.0.1:3000/health
+          curl -fsS http://127.0.0.1:3000/ | grep -q 'Storage unavailable'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/api/readiness)" = 503
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{"name":"Preview workspace","policy":{"currency":"USD","limitCents":100}}' http://127.0.0.1:3000/api/workspaces/create)" = 503
+          curl -fsS -H 'Content-Type: application/json' -d '{"amountCents":200,"limitCents":100,"currency":"USD","invoiceVerified":true,"vendorVerified":true}' http://127.0.0.1:3000/api/payment-review | grep -q 'review_required'
       - name: Publish tested ARM64 digest and commit status
         env:
           GH_TOKEN: ${{ github.token }}

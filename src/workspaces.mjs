@@ -13,9 +13,10 @@ const view=row=>row?{id:row.id,name:row.name,createdAt:row.created_at,policy:{cu
 export function openWorkspaceStore(path=process.env.WORKSPACE_DB_PATH||join(process.env.EVIDENCE_DIR||'data/evidence','workspaces.sqlite')){
  if(path!==':memory:')mkdirSync(dirname(path),{recursive:true,mode:0o700});
  const db=new DatabaseSync(path);
- db.exec(`PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL;
+ try{db.exec(`PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL;
  CREATE TABLE IF NOT EXISTS workspaces(id TEXT PRIMARY KEY, name TEXT NOT NULL, key_hash TEXT UNIQUE NOT NULL,
- created_at TEXT NOT NULL,currency TEXT NOT NULL,limit_cents INTEGER NOT NULL,revision INTEGER NOT NULL CHECK(revision>0));`);
+ created_at TEXT NOT NULL,currency TEXT NOT NULL,limit_cents INTEGER NOT NULL,revision INTEGER NOT NULL CHECK(revision>0)); BEGIN IMMEDIATE; ROLLBACK;`);}
+ catch(error){db.close();throw error;}
  const get=id=>view(db.prepare('SELECT id,name,created_at,currency,limit_cents,revision FROM workspaces WHERE id=?').get(id));
  return {get,close:()=>db.close(),create(input){
   if(!exact(input,'name,policy')||typeof input.name!=='string'||input.name.trim().length<2||input.name.trim().length>64||/[\x00-\x1f\x7f]/.test(input.name))throw Error('Invalid workspace name');
