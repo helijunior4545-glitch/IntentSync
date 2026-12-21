@@ -19,8 +19,8 @@ const release=await releaseInfo();
 const storage=createRuntimeStorage();
 const owner=createOwnerOnboarding({storage});
 const workspaceMutations=new Set();
-const assets=new Map(await Promise.all([['/','index.html','text/html; charset=utf-8'],['/workspace.css','workspace.css','text/css; charset=utf-8'],['/workspace.js','workspace.js','text/javascript; charset=utf-8']].map(async([url,file,type])=>[url,publicAsset(type,await readFile(new URL('../public/'+file,import.meta.url)))])));
-const writes=new Set(['/api/execute','/api/intent','/api/payment-review','/api/reason','/api/clarify','/api/review/finalize','/api/workspaces/create','/api/workspaces/restore','/api/workspaces/leave','/api/workspaces/policy','/api/workspace/check',...['start','finish','monitor','prioritize','credits','access','revoke','store','grant','execute','reconcile','forget','leave'].map(op=>'/api/owner/'+op)]);
+const assets=new Map(await Promise.all([['/logo.svg','logo.svg','image/svg+xml'],['/favicon.svg','favicon.svg','image/svg+xml'],['/','index.html','text/html; charset=utf-8'],['/workspace.css','workspace.css','text/css; charset=utf-8'],['/workspace.js','workspace.js','text/javascript; charset=utf-8']].map(async([url,file,type])=>[url,publicAsset(type,await readFile(new URL('../public/'+file,import.meta.url)))])));
+const writes=new Set(['/api/review/return','/api/execute','/api/intent','/api/payment-review','/api/reason','/api/clarify','/api/review/finalize','/api/workspaces/create','/api/workspaces/restore','/api/workspaces/leave','/api/workspaces/policy','/api/workspace/check',...['start','finish','monitor','prioritize','credits','access','revoke','store','grant','execute','reconcile','forget','leave'].map(op=>'/api/owner/'+op)]);
 const json=(res,status,data)=>{res.statusCode=status;res.setHeader('Content-Type','application/json; charset=utf-8');return res.end(JSON.stringify(data));};
 const bad=(res,status,error)=>json(res,status,{error});
 async function body(req){
@@ -125,6 +125,18 @@ const service=lifecycle(async(req,res)=>{
    if(!workspace)return bad(res,401,'Open a workspace first');
    const updated=await store.update(workspace.id,payload);if(!updated)return bad(res,409,'Policy changed; reload before editing');
    resetWorkspaceSession(session.state,updated);return json(res,200,{workspace:updated});
+  }
+  if(req.url==='/api/review/return'){
+   const w=session.state.review;
+   if(!w||session.state.reviewBusy||w.status!=='awaiting_confirmation'||
+      payload?.id!==w.id||payload.planDigest!==w.plan.digest)
+    return bad(res,409,'Review changed. Reload before deciding.');
+   if(!['declined','clarification_requested'].includes(payload.status)||
+      Object.keys(payload).sort().join(',')!=='id,planDigest,status')
+    return bad(res,400,'Invalid review action');
+   // Session-only disposition. Never execute a contract or create a receipt.
+   w.status=payload.status;
+   return json(res,200,reviewView(w));
   }
   if(req.url==='/api/review/finalize'){
    await storage.requireReady(scope); // Fail before any metered execution or receipt write.

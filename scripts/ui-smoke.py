@@ -113,6 +113,27 @@ def run(browser, origin, width, height, touch, screenshot_dir=None):
     expect(page.locator("#tab-structured")).to_have_attribute("aria-selected", "true")
     page.keyboard.press("ArrowLeft")
     expect(page.locator("#tab-intent")).to_have_attribute("aria-selected", "true")
+    assert page.locator(".brand img").evaluate("el => el.naturalWidth > 0")
+    assert page.request.get(origin + "/favicon.svg").status == 200
+    if screenshot_dir:
+        page.screenshot(path=str(screenshot_dir / f"desk-{width}.png"))
+    for demo, action, result in [("vendor", "Request clarification", "Needs clarification"),
+                                 ("within", "Decline plan", "Declined")]:
+        page.locator(f'[data-demo="{demo}"]').click()
+        expect(page.locator("#review-status")).to_have_text("Awaiting confirmation")
+        page.get_by_role("button", name=action).click()
+        expect(page.locator("#review-status")).to_have_text(result)
+        page.reload()
+        wait_ready(page)
+        expect(page.locator("#review-status")).to_have_text(result)
+        assert receipt_count(page) == 0
+        if demo == "vendor":
+            page.get_by_role("button", name="Revise request").click()
+            assert not page.locator('[name="vendor"]').is_checked()
+            # A fresh browser session restores the empty desk.
+            page.context.clear_cookies()
+            page.reload()
+            wait_ready(page)
     # A direct synthetic sample goes through the actual compiler but cannot record anything.
     page.locator("#sample-preview").click()
     expect(page.locator("#review-status")).to_have_text("Awaiting confirmation")
@@ -135,11 +156,13 @@ def run(browser, origin, width, height, touch, screenshot_dir=None):
     if screenshot_dir:
         page.evaluate("window.scrollTo(0,0)")
         page.screenshot(path=str(screenshot_dir / f"review-{width}.png"))
+        page.screenshot(path=str(screenshot_dir / f"full-{width}.png"), full_page=True)
     page.get_by_role("button", name="Confirm local review").click()
     expect(page.locator("#review-status")).to_have_text("Recorded")
     wait_ready(page)
     assert receipt_count(page) == 1
-    nav(page, "cases")
+    page.locator("#open-exceptions").click()
+    expect(page.locator("#pending-total")).to_contain_text("USD 12,000.00")
     expect(page.locator("#cases")).to_contain_text("Exception pending")
     no_overflow(page, "cases")
     if screenshot_dir:

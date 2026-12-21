@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+ <title>IntentSync</title>
+ <rect width="48" height="48" rx="13" fill="#55e6c2"/>
+ <g fill="none" stroke="#08242a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M35 16a8 8 0 0 0-13-3l-9 9a8 8 0 0 0 0 11"/>
+  <path d="M13 32a8 8 0 0 0 13 3l9-9a8 8 0 0 0 0-11"/>
+  <path d="m21 27 6-6"/>
+ </g>
+</svg>

@@ -51,6 +51,12 @@ test('HTTP workspace create, recovery, case isolation, revision conflicts and sy
   const bb=await (await post('/api/workspaces/create',{name:'Workspace B',policy},b)).json();assert.ok(bb.accessKey);
   assert.equal((await post('/api/workspaces/restore',{accessKey:'isw_'+'f'.repeat(64)},c)).status,401);
   assert.equal((await post('/api/workspaces/restore',{accessKey:aa.accessKey},c)).status,200);
+  const draft=await (await post('/api/payment-review',facts,a)).json();
+  const decline={id:draft.workflow.id,planDigest:draft.digest,status:'declined'};
+  assert.equal((await post('/api/review/return',decline,b)).status,409);
+  assert.equal((await post('/api/review/return',{...decline,status:'completed'},a)).status,400);
+  assert.equal((await post('/api/review/return',decline,a)).status,200);
+  assert.equal((await post('/api/review/finalize',{id:decline.id,planDigest:draft.digest,confirm:true,mode:'local'},a)).status,400);
   const p=await (await post('/api/payment-review',facts,a)).json();assert.equal(p.input.limitCents,1000);assert.equal(p.policySource,'workspace_configured');
   const req={id:p.workflow.id,planDigest:p.digest,confirm:true,mode:'local'};
   assert.equal((await post('/api/workspaces/policy',{...policy,limitCents:2000,revision:1},c)).status,200);
