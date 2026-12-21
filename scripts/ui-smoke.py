@@ -83,7 +83,7 @@ def receipt_count(page):
 
 def run(browser, origin, width, height, touch, screenshot_dir=None):
     context = browser.new_context(viewport={"width": width, "height": height},
-                                  has_touch=touch, device_scale_factor=1)
+                                  has_touch=touch, is_mobile=touch, device_scale_factor=1)
     page = context.new_page()
     page.set_default_timeout(10000)
     errors, external_requests = [], []
@@ -134,8 +134,21 @@ def run(browser, origin, width, height, touch, screenshot_dir=None):
             page.context.clear_cookies()
             page.reload()
             wait_ready(page)
+    if touch:
+        manifest = page.request.get(origin + "/manifest.webmanifest").json()
+        assert manifest["display"] == "standalone"
+        assert manifest["start_url"] == "/#review"
+        for icon in manifest["icons"]:
+            image = page.request.get(origin + icon["src"])
+            assert image.ok and image.headers["content-type"] == "image/png"
+            assert int.from_bytes(image.body()[16:20], "big") == int(icon["sizes"].split("x")[0])
+        assert page.request.get(origin + "/sw.js").ok
+        assert page.locator("#sample-preview").bounding_box()["height"] >= 48
     # A direct synthetic sample goes through the actual compiler but cannot record anything.
-    page.locator("#sample-preview").click()
+    if touch:
+        page.locator("#sample-preview").tap()
+    else:
+        page.locator("#sample-preview").click()
     expect(page.locator("#review-status")).to_have_text("Awaiting confirmation")
     expect(page.locator("#review")).to_contain_text("Exception review required")
     wait_ready(page)

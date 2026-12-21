@@ -1,0 +1,21 @@
+{
+ "id": "/",
+ "name": "IntentSync",
+ "short_name": "IntentSync",
+ "description": "Review fictional invoices, check policy and inspect decision receipts.",
+ "display": "standalone",
+ "start_url": "/#review",
+ "scope": "/",
+ "background_color": "#0b121b",
+ "theme_color": "#0b121b",
+ "icons": [
+  {"src":"/icon-192.png","type":"image/png","sizes":"192x192"},
+  {"src":"/icon-512.png","type":"image/png","sizes":"512x512"},
+  {"src":"/maskable-512.png","type":"image/png","sizes":"512x512","purpose":"maskable"}
+ ],
+ "shortcuts": [
+  {"name":"Case inbox","url":"/#cases"},
+  {"name":"Evidence","url":"/#evidence"},
+  {"name":"Trust Center","url":"/#trust"}
+ ]
+}

@@ -20,7 +20,7 @@ function setBusy(busy){state.busy=busy;show('#busy-indicator',busy);document.bod
 async function action(fn){if(state.busy)return;setBusy(true);clearAlert();try{await fn();}catch(e){alert(e.message||'Request failed',true);}finally{setBusy(false);}}
 // Keep DOM/tab order aligned with the visual reading order after a breakpoint
 // change. Moving the existing nodes preserves the form values and receipt view.
-const compactLayout=matchMedia('(max-width: 820px)');
+const compactLayout=matchMedia('(max-width:820px), (pointer:coarse) and (max-width:1000px) and (max-height:540px)');
 function arrangePanelColumns(){
  const active=document.activeElement;
  const [reviewPrimary,reviewSecondary]=$$('.review-layout > .panel-column');
@@ -56,7 +56,7 @@ function steps(stage){
  ['intent','policy','confirm','evidence'].forEach((id,i)=>{const e=$('#step-'+id);e.className='step'+(i<stage?' done':i===stage?' active':'');e.querySelector('.step-symbol').textContent=i<stage?'✓':String(i+1);if(i===stage)e.setAttribute('aria-current','step');else e.removeAttribute('aria-current');});
  statusText('#review-status',['Awaiting input','Clarification','Awaiting confirmation','Recording','Recorded'][stage]||'Awaiting input',stage===4?'good':stage===2?'warn':'');
 }
-function revealPanel(id,view){if(state.view!==view)return;const panel=$(id);if(matchMedia('(max-width: 820px)').matches){panel.focus({preventScroll:true});panel.scrollIntoView({block:'start',behavior:'instant'});}}
+function revealPanel(id,view){if(state.view!==view)return;const panel=$(id);if(compactLayout.matches){panel.focus({preventScroll:true});panel.scrollIntoView({block:'start',behavior:'instant'});}}
 function resetReview(){state.current=null;intro();state.selectedReceipt=null;$('#review').replaceChildren(scenarios);$('#latest-evidence').className='empty compact';$('#latest-evidence').replaceChildren(document.createTextNode('A confirmed review creates an application receipt.'));$('#evidence').replaceChildren(empty('Select a receipt to inspect its contents.'));$('#reason-result').replaceChildren();setText('#structured-status','');steps(0);}
 function applyWorkspace(workspace){state.workspace=workspace;show('#workspace-next',!!workspace&&!state.keyPending);const p=workspace?.policy;setText('#workspace-name',workspace?.name||'Guest workspace');$('.workspace-selector').title=workspace?.name||'Guest workspace';setText('#workspace-type',workspace?'Access-key workspace':'Session only');setText('#workspace-initial',(workspace?.name||'I').slice(0,1).toUpperCase());setText('#open-workspace',workspace?'Workspace settings':'Open workspace');$('#workspace-button').setAttribute('aria-label',workspace?'Workspace settings':'Open workspace');setText('#case-scope',workspace?.name||'Guest session only');setText('#policy-caption',p?'Workspace policy · revision '+p.revision:'Guest-supplied policy');const ps=$('#policy-summary');ps.replaceChildren(line('Policy source',p?'Workspace configured':'Visitor supplied'),line('Currency',p?.currency||'Request currency'),line('Review limit',p?money(p.limitCents,p.currency):'Request supplied'),line('Invoice / vendor flags','Self-declared'));const wd=$('#workspace-details');wd.replaceChildren(line('Name',workspace?.name||'Guest workspace'),line('Access',workspace?'Workspace access key':'Temporary session'),line('Data owner session','See Trust & agents'));show('#leave-workspace',!!workspace);$('#policy-fields').disabled=!p;$('#review-limit').readOnly=!!p;$('#review-currency').disabled=!!p;if(p){$('#review-limit').value=p.limitCents;$('#review-currency').value=p.currency;const f=$('#policy-form');f.elements.currency.value=p.currency;f.elements.limit.value=p.limitCents;setText('#policy-status','Revision '+p.revision+' · server-enforced');}else{setText('#policy-status','Open a workspace to edit its policy.');}}
 function renderSummary(d){state.summary=d;applyWorkspace(d.workspace);intro();activity(d);updateConversion();const t=d.caseTotals,available=d.storage?.available!==false;show('#storage-alert',!available);setText('#metric-recorded',t?.recorded??'—');setText('#metric-exceptions',t?.exceptionPending??'—');setText('#metric-terminal',t?.terminal3??'—');setText('#case-count',t?.recorded??'—');setText('#analytics-local',t?.local??'—');setText('#analytics-remote',t?.terminal3??'—');$('#create-form button').disabled=!available||state.keyPending;$('#restore-form button').disabled=!available||state.keyPending;$('#leave-workspace').disabled=state.keyPending;if(!available){$('#policy-fields').disabled=true;setText('#policy-status','Persistent storage is unavailable.');if(d.workspaceUnavailable){setText('#workspace-name','Workspace unavailable');setText('#workspace-type','Storage offline');show('#leave-workspace',true);}}if(d.integration||!state.integration&&!checking)renderIntegration(d.integration);if(state.current?.workflow.status==='awaiting_confirmation')renderReview(state.current.plan,state.current.workflow);}
@@ -203,6 +203,7 @@ function intro(){
 }
 function activity(report){
  const totals=report.caseTotals;
+ $('#metric-recorded').toggleAttribute('data-empty',totals?.recorded===0);
  setText('#activity-scope',report.workspace?'This workspace':'This session');
  const current=state.current?.workflow.status==='awaiting_confirmation';
  setText('#receipt-hint',!totals?'Receipt storage is unavailable.':totals.recorded?
@@ -500,3 +501,31 @@ $('#technical').onsubmit=e=>{e.preventDefault();action(async()=>{const mode=$('#
 navigate(viewFromHash(),{historyMode:'none',refresh:false,scroll:false});
 setInterval(()=>{if(state.view==='trust'&&!state.busy&&!document.hidden)refreshOwner();},60000);
 (async()=>{setBusy(true);try{const release=await api('/api/release');setText('#build-label','Build '+(release.revision?.slice(0,12)||'local'));setText('#release-info','Build: '+(release.revision||'local development')+' · private WASM: '+(release.privateContract?.version||'not bundled'));await refreshSummary();const current=await api('/api/review/current');if(current.plan&&current.workflow)renderReview(current.plan,current.workflow);await refreshCases();if(state.view==='trust'){checkService();await refreshOwner();}else if(state.view==='review'){refreshAccessLabel();}}catch(e){alert('Initial load failed: '+e.message,true);}finally{setBusy(false);}})();
+
+// Install only after a deliberate user gesture. Review operations stay online.
+let installPrompt;
+window.addEventListener('beforeinstallprompt',event=>{
+ if(!compactLayout.matches)return;
+ event.preventDefault();
+ installPrompt=event;
+ show('#install-app',true);
+});
+$('#install-app').onclick=async()=>{
+ const prompt=installPrompt;
+ if(!prompt)return;
+ installPrompt=null;
+ show('#install-app',false);
+ try{
+  await prompt.prompt();
+  if((await prompt.userChoice).outcome==='accepted')setText('#install-copy','Installation requested.');
+ }catch{setText('#install-copy','Open Chrome’s menu and choose Add to Home screen.');}
+};
+window.addEventListener('appinstalled',()=>{
+ installPrompt=null;
+ show('#install-help',false);
+});
+if('serviceWorker' in navigator&&window.isSecureContext&&compactLayout.matches){
+ navigator.serviceWorker.register('/sw.js').catch(()=>{
+  setText('#install-copy','Installation is unavailable. You can keep using IntentSync in this browser.');
+ });
+}

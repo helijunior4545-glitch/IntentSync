@@ -21,7 +21,11 @@ const release=await releaseInfo();
 const storage=createRuntimeStorage();
 const owner=createOwnerOnboarding({storage});
 const workspaceMutations=new Set();
-const assets=new Map(await Promise.all([['/logo.svg','logo.svg','image/svg+xml'],['/favicon.svg','favicon.svg','image/svg+xml'],['/','index.html','text/html; charset=utf-8'],['/workspace.css','workspace.css','text/css; charset=utf-8'],['/workspace.js','workspace.js','text/javascript; charset=utf-8']].map(async([url,file,type])=>[url,publicAsset(type,await readFile(new URL('../public/'+file,import.meta.url)))])));
+const assets=new Map(await Promise.all([
+ ['/manifest.webmanifest','manifest.webmanifest','application/manifest+json'],
+ ['/sw.js','sw.js','text/javascript; charset=utf-8'],
+ ...['icon-192.png','icon-512.png','maskable-512.png'].map(file=>['/'+file,file,'image/png']),
+ ['/logo.svg','logo.svg','image/svg+xml'],['/favicon.svg','favicon.svg','image/svg+xml'],['/','index.html','text/html; charset=utf-8'],['/workspace.css','workspace.css','text/css; charset=utf-8'],['/workspace.js','workspace.js','text/javascript; charset=utf-8']].map(async([url,file,type])=>[url,publicAsset(type,await readFile(new URL('../public/'+file,import.meta.url)))])));
 const writes=new Set(['/api/review/return','/api/execute','/api/intent','/api/payment-review','/api/reason','/api/clarify','/api/review/finalize','/api/workspaces/create','/api/workspaces/restore','/api/workspaces/leave','/api/workspaces/policy','/api/workspace/check',...['start','finish','monitor','prioritize','credits','access','revoke','store','grant','execute','reconcile','forget','leave'].map(op=>'/api/owner/'+op)]);
 const json=(res,status,data)=>{res.statusCode=status;res.setHeader('Content-Type','application/json; charset=utf-8');return res.end(JSON.stringify(data));};
 const bad=(res,status,error)=>json(res,status,{error});

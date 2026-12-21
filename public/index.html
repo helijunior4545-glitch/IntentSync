@@ -2,9 +2,12 @@
 <html lang="en">
 <head>
  <meta charset="utf-8">
- <meta name="viewport" content="width=device-width,initial-scale=1">
+ <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
  <meta name="color-scheme" content="dark">
- <meta name="theme-color" content="#101820">
+ <link rel="manifest" href="/manifest.webmanifest">
+ <link rel="apple-touch-icon" href="/icon-192.png">
+ <meta name="theme-color" media="(max-width: 820px)" content="#0b121b">
+ <meta name="theme-color" media="(min-width: 821px)" content="#101820">
  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
  <title>IntentSync — Review desk</title>
  <link rel="stylesheet" href="/workspace.css">
@@ -56,7 +59,13 @@
    <section id="view-review" class="view">
     <section class="intro" id="start-here">
      <div><span class="eyebrow">PAYMENT REVIEW</span>
-      <h1>Would you clear a $12,000 invoice?</h1>
+      <h1><span class="wide-title">Would you clear a $12,000 invoice?</span><span class="phone-only">Review a payment</span></h1>
+      <div class="phone-only phone-invoice">
+       <div class="invoice-caption"><svg class="icon" aria-hidden="true"><use href="#i-evidence"/></svg> Sample invoice <span>20% over limit</span></div>
+       <strong>$12,000 <small>USD</small></strong>
+       <div class="threshold"></div>
+       <div class="limit-caption"><span>$10,000 limit</span><span>+$2,000</span></div>
+      </div>
       <p>The limit is $10,000. Check the exception, decide what to do and get a receipt. No sign-in required.</p>
       <div class="actions"><button class="button primary" id="sample-preview" type="button">Try a free review <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
        <button class="button secondary" data-view="trust" id="connect-start">Explore Terminal 3</button></div>
@@ -77,7 +86,7 @@
      <div class="step" id="step-evidence"><span class="step-symbol">4</span><div><strong>Evidence</strong><small>Record</small></div></div>
     </div>
     <div class="review-layout"><div class="panel-column">
-     <section class="panel compose-panel"><div class="panel-heading"><h2>New review</h2><span class="tag">Payment policy</span></div>
+     <section class="panel compose-panel" id="composer"><div class="panel-heading"><h2>New review</h2><span class="tag">Payment policy</span></div>
       <div class="tabs" role="tablist" aria-label="Input method"><button id="tab-intent" role="tab" aria-selected="true" aria-controls="input-intent" tabindex="0">AI intent</button><button id="tab-structured" role="tab" aria-selected="false" aria-controls="input-structured" tabindex="-1">Structured input</button></div>
       <div id="input-intent" role="tabpanel" aria-labelledby="tab-intent">
        <form id="reason"><label for="request">Describe your request</label><textarea id="request" required maxlength="8192" placeholder="Review a fictional USD 12,000 invoice against a USD 10,000 limit. The invoice and vendor are verified."></textarea>
@@ -199,6 +208,10 @@
    </section>
    <section id="view-settings" class="view hidden">
     <div class="page-title"><div><h1>Workspace settings</h1><p>Create or reopen a workspace; configure its review policy.</p></div></div>
+    <details id="install-help" class="panel phone-only"><summary>Install IntentSync</summary>
+     <p id="install-copy">In Chrome on Android, open the ⋮ menu and choose Add to Home screen, then Install. An internet connection is required for reviews.</p>
+     <button class="button primary hidden" type="button" id="install-app">Install app</button>
+    </details>
     <div class="settings-layout">
      <section class="panel current-card" id="workspace-current"><div class="panel-heading"><h2>Current workspace</h2><button id="leave-workspace" class="button subtle hidden">Leave workspace</button></div><div id="workspace-details" class="data-rows"></div></section>
      <section class="panel create-card" id="create-panel"><h2>Create a workspace</h2><p>Keep fictional cases separate and recover them with your workspace access key.</p>
