@@ -429,17 +429,53 @@ td .button { min-height: 32px; }
 @media (max-width:820px), (pointer:coarse) and (max-width:1000px) and (max-height:540px) {
  :root {
   --header:calc(58px + env(safe-area-inset-top));
-  --dock:calc(76px + env(safe-area-inset-bottom));
+  --dock:calc(92px + env(safe-area-inset-bottom));
   scroll-padding-block:calc(var(--header) + 8px) calc(var(--dock) + 12px);
  }
  .shell {min-height:100dvh}
  .topbar {
   padding:env(safe-area-inset-top) max(12px,env(safe-area-inset-right)) 0 max(14px,env(safe-area-inset-left));
-  background:#0b121bf7;border:0;
+  display:grid;grid-template-columns:max-content minmax(0,1fr);
+  background:var(--bg);backdrop-filter:none;border:0;
+  box-shadow:0 1px 0 var(--border-quiet);
+  -webkit-text-size-adjust:100%;text-size-adjust:100%;
  }
- .brand {font-size:21px;letter-spacing:-.8px}
+ .brand {font-size:21px;letter-spacing:-.8px;min-width:0;width:fit-content;max-width:100%}
+ .brand > span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.3}
+ .top-actions {gap:4px;justify-self:end;max-width:100%;margin-left:0}
+ .topbar .top-workspace,.topbar .status-pill i {flex:none}
+ .topbar .status-pill {
+  min-width:0;white-space:normal;text-align:center;overflow-wrap:anywhere;
+  text-wrap:balance;line-height:1.15;
+ }
+ .topbar .status-pill > span {min-width:0}
+ .shell {grid-template-rows:auto 1fr}
+ .topbar {height:auto;min-height:var(--header)}
+ .content {overflow-wrap:anywhere}
+ .content :is(.button,.tag,.step > div,.tabs button,.panel-heading > *,.invoice-caption > *) {
+  min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;
+ }
+ .invoice-caption {flex-wrap:wrap}
+ .invoice-caption span {text-align:center}
+ nav .nav-label {
+  white-space:normal;overflow-wrap:anywhere;text-wrap:balance;
+  min-width:0;max-width:100%;line-height:1.15;
+ }
+ nav {align-items:stretch}
+ nav button,nav button[aria-current="page"] {justify-content:flex-start}
+
+ .topbar .busy-indicator {
+  position:absolute;inset:auto 0 0;height:2px;overflow:hidden;
+  background:var(--accent-bg);pointer-events:none;
+ }
+ .topbar .busy-indicator::before {
+  width:38%;height:100%;border:0;border-radius:0;background:var(--accent);
+  animation:header-loading 1.2s ease-in-out infinite alternate;
+ }
+ @keyframes header-loading {from{transform:translateX(0)}to{transform:translateX(163%)}}
+ .topbar .status-pill {padding:4px 8px;line-height:1.3}
  .brand .mark {width:30px;height:30px}
- .topbar .top-workspace {border-radius:50%;width:48px;height:48px;background:transparent;border-color:transparent}
+ .topbar .top-workspace {padding:0;border-radius:50%;width:48px;height:48px;background:transparent;border-color:transparent}
  .top-workspace .icon {width:22px;height:22px}
  .content {padding:10px max(14px,env(safe-area-inset-right)) calc(var(--dock) + 24px) max(14px,env(safe-area-inset-left))}
  .sidebar {background:#101c29f9;padding:6px max(4px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-left))}
@@ -510,7 +546,10 @@ td .button { min-height: 32px; }
 @media(max-width:355px) {
  .content {padding-inline:max(10px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-right))}
  .panel,.intro {padding-inline:13px}
- .brand {font-size:19px}
+ .brand {font-size:18px;gap:5px}
+ .brand .mark {width:26px;height:26px}
+ .topbar {padding-inline:max(10px,env(safe-area-inset-left)) max(6px,env(safe-area-inset-right))}
+ .topbar .status-pill {font-size:10px;padding:4px 6px;gap:4px}
  .invoice-caption {font-size:12px}
  .metric span {font-size:11px}
  .activity-summary .metric {padding:9px 6px}
@@ -519,9 +558,9 @@ td .button { min-height: 32px; }
 @media (pointer:coarse) and (max-height:540px) and (max-width:1000px) {
  :root {--dock:calc(56px + env(safe-area-inset-bottom))}
  .sidebar {padding-block:3px calc(3px + env(safe-area-inset-bottom))}
- nav button,nav button[aria-current="page"] {flex-direction:row;min-height:48px;gap:2px}
+ nav button,nav button[aria-current="page"] {justify-content:center;flex-direction:row;min-height:48px;gap:2px}
  nav .nav-icon {width:38px;padding-inline:8px}
- .topbar {position:static}
+ .topbar {position:relative}
  :root {scroll-padding-top:8px}
 }
 @media (max-width:500px) and (max-height:540px) and (pointer:coarse) {

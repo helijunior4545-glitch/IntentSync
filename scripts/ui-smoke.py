@@ -104,6 +104,29 @@ def run(browser, origin, width, height, touch, screenshot_dir=None):
     if touch:
         for view in ["review", "cases", "evidence", "trust", "settings"]:
             assert page.locator(f'nav button[data-view="{view}"]').bounding_box()["height"] >= 44
+        # The loading indicator must never displace the app bar controls.
+        def bar_boxes():
+            return [page.locator(selector).bounding_box() for selector in
+                    (".brand", ".status-pill", "#workspace-button")]
+        # Simulate long labels inserted by browser translation, without
+        # relying on a remote translation service during CI.
+        labels = page.locator(".status-pill > span, nav .nav-label")
+        original = labels.all_text_contents()
+        def translate(values):
+            labels.evaluate_all("(els, text) => els.forEach((el,i)=>el.textContent=text[i])", values)
+        translate(["Ambiente de testes", "Revisão", "Casos", "Evidências", "Confiança", "Área de trabalho"])
+        brand, badge, settings = bar_boxes()
+        page.locator("#busy-indicator").evaluate("el => el.classList.remove('hidden')")
+        assert bar_boxes() == [brand, badge, settings]
+        assert brand["x"] + brand["width"] <= badge["x"]
+        assert badge["x"] + badge["width"] <= settings["x"]
+        assert settings["x"] + settings["width"] <= width
+        assert page.locator("#busy-indicator").bounding_box()["height"] <= 3
+        page.locator("#busy-indicator").evaluate("el => el.classList.add('hidden')")
+        assert labels.evaluate_all("els => els.every(el => el.scrollWidth <= el.clientWidth + 1)")
+        assert page.locator(".brand > span").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+        no_overflow(page, "Portuguese app bar")
+        translate(original)
         # Navigation must fit the viewport without horizontal clipping.
         last = page.locator('nav button[data-view="settings"]').bounding_box()
         assert last["x"] + last["width"] <= width
