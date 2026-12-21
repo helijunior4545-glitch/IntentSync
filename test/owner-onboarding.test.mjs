@@ -107,3 +107,90 @@ test('browser delegated execution requires explicit confirmation, owner grant an
  assert.equal((await f.act('forget',{confirm:true})).status,'deleted');
  const disabled=fixture();await disabled.signIn();await disabled.storeCase();await disabled.act('grant',{confirm:true});await assert.rejects(disabled.act('execute',{confirm:true}),{status:503});
 });
+
+test('balance is session scoped, rejects foreign input and clears on logout',async()=>{
+ const f=fixture();
+ f.auth.client={getUsage:async()=>({balance:{available:0},entries:[{note:'sensitive'}]})};
+ await assert.rejects(f.act('credits',{}));
+ await f.signIn();
+ await assert.rejects(f.act('credits',{did:owner}));
+ const report=await f.act('credits',{});
+ assert.equal(report.availableCredits,'0');
+ assert.ok(!JSON.stringify(report).includes('sensitive'));
+ await f.act('leave',{});
+ assert.equal(f.status().availableCredits,undefined);
+});
+
+test('a credit block releases the unused case reference without reconciliation',async()=>{
+ const {CreditBlock}=await import('../src/owner-credits.mjs');
+ const f=fixture({store:async()=>{throw new CreditBlock('owner_store','insufficient_credits','0')}});
+ await f.signIn();
+ await assert.rejects(f.storeCase(),e=>e.status===402);
+ assert.equal(f.status().status,'authenticated');
+ assert.equal(f.status().reference,null);
+ assert.equal(f.status().reconciliationRequired,false);
+});
+test('access survives a fresh login, revocation requires explicit consent and preserves the case',async()=>{
+ const f=fixture();
+ let grants=[{grantee:agent,contract_id:config.T3N_PILOT_CONTRACT,function:'review',version_req:'=0.1.0',
+  scopes:[],allowed_hosts:[],window:{valid_from_secs:1700000000,valid_until_secs:1700003600}}];
+ f.auth.client={getMemberDelegation:async()=>({grants}),removeMemberDelegationGrants:async()=>{grants=[]}};
+ await f.signIn();
+ assert.equal((await f.act('access',{})).accessState,'active');
+ await f.act('leave',{});
+ assert.equal((await f.signIn()).accessState,'unchecked');
+ const stored=await f.storeCase();
+ assert.equal((await f.act('access',{})).status,'granted');
+ await assert.rejects(f.act('revoke',{confirm:false}),{status:400});
+ await assert.rejects(f.act('revoke',{confirm:true,agent}),{status:400});
+ const report=await f.act('revoke',{confirm:true});
+ assert.equal(report.status,'stored');
+ assert.equal(report.reference,stored.reference);
+ assert.equal(report.memberGrantVerified,false);
+ assert.equal(report.accessState,'revoked');
+ assert.equal(report.tenantDid,'did:t3n:'+tenant);
+ assert.equal(f.grants(),0);
+});
+
+test('watch checks require sign-in, have a cooldown and cannot act on the case',async()=>{
+ const f=fixture();
+ await assert.rejects(f.act('monitor',{}),{status:409});
+ await f.start();
+ await assert.rejects(f.act('monitor',{}),{status:401});
+ await f.act('finish',{code:'123456'});
+ await assert.rejects(f.act('monitor',{owner}),{status:400});
+ f.auth.client={getUsage:async()=>({balance:{available:0}}),getMemberDelegation:async()=>({grants:[]})};
+ const report=await f.act('monitor',{});
+ assert.deepEqual(report.monitor.issues,['fund']);
+ assert.equal(report.status,'authenticated');
+ await assert.rejects(f.act('monitor',{}),{status:429});
+ f.advance(300001);
+ assert.ok(f.status().monitor.issues.includes('stale'));
+ await f.act('monitor',{});
+ assert.equal(f.writes()+f.grants(),0);
+ await f.act('leave',{});
+ assert.equal(f.status().monitor,undefined);
+});
+test('AI needs separate consent, cannot choose a mutation or erase findings',async()=>{
+ let calls=0;
+ const f=fixture({env:{...config,OPENAI_API_KEY:'test',OPENAI_MODEL:'test'},rank:async()=>{calls++;return 'execute'}});
+ await f.signIn();
+ await f.act('monitor',{});
+ await assert.rejects(f.act('prioritize',{}),{status:400});
+ assert.equal(calls,0);
+ await assert.rejects(f.act('prioritize',{confirm:true}),{status:503});
+ assert.equal(calls,1);
+ assert.equal(f.status().monitor.priority,null);
+ assert.deepEqual(f.status().monitor.issues,['balance_unknown','access_unknown']);
+ assert.equal(f.writes()+f.grants(),0);
+});
+test('revocation detected by monitoring removes execution eligibility without repeating writes',async()=>{
+ const f=fixture();
+ await f.signIn();await f.storeCase();await f.act('grant',{confirm:true});
+ f.auth.client={getUsage:async()=>({balance:{available:5}}),getMemberDelegation:async()=>({grants:[]})};
+ const result=await f.act('monitor',{});
+ assert.equal(result.memberGrantVerified,false);
+ assert.equal(result.status,'stored');
+ assert.equal(f.writes(),1);
+ assert.equal(f.grants(),1);
+});

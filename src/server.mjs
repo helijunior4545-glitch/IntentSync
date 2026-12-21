@@ -1,3 +1,4 @@
+import {allowedOrigin,publicAsset,serveAsset,lifecycle,startRuntime} from './runtime.mjs';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {releaseInfo} from './release-info.mjs';
@@ -18,15 +19,10 @@ const release=await releaseInfo();
 const storage=createRuntimeStorage();
 const owner=createOwnerOnboarding({storage});
 const workspaceMutations=new Set();
-const assets=new Map(await Promise.all([['/','index.html','text/html; charset=utf-8'],['/workspace.css','workspace.css','text/css; charset=utf-8'],['/workspace.js','workspace.js','text/javascript; charset=utf-8']].map(async([url,file,type])=>[url,{type,body:await readFile(new URL('../public/'+file,import.meta.url))}])));
-const writes=new Set(['/api/execute','/api/intent','/api/payment-review','/api/reason','/api/clarify','/api/review/finalize','/api/workspaces/create','/api/workspaces/restore','/api/workspaces/leave','/api/workspaces/policy','/api/workspace/check',...['start','finish','store','grant','execute','reconcile','forget','leave'].map(op=>'/api/owner/'+op)]);
+const assets=new Map(await Promise.all([['/','index.html','text/html; charset=utf-8'],['/workspace.css','workspace.css','text/css; charset=utf-8'],['/workspace.js','workspace.js','text/javascript; charset=utf-8']].map(async([url,file,type])=>[url,publicAsset(type,await readFile(new URL('../public/'+file,import.meta.url)))])));
+const writes=new Set(['/api/execute','/api/intent','/api/payment-review','/api/reason','/api/clarify','/api/review/finalize','/api/workspaces/create','/api/workspaces/restore','/api/workspaces/leave','/api/workspaces/policy','/api/workspace/check',...['start','finish','monitor','prioritize','credits','access','revoke','store','grant','execute','reconcile','forget','leave'].map(op=>'/api/owner/'+op)]);
 const json=(res,status,data)=>{res.statusCode=status;res.setHeader('Content-Type','application/json; charset=utf-8');return res.end(JSON.stringify(data));};
 const bad=(res,status,error)=>json(res,status,{error});
-function isOriginAllowed(req){
- const origin=req.headers.origin,host=req.headers.host||'';
- const local=process.env.NODE_ENV!=='production'&&/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host)?'http://'+host:null;
- return req.headers['sec-fetch-site']!=='cross-site'&&!(req.method==='POST'&&origin&&origin!==process.env.PUBLIC_ORIGIN&&origin!=='https://'+host&&origin!==local);
-}
 async function body(req){
  if(req.headers['content-type']?.split(';')[0]!=='application/json')throw Error('Content type');
  const chunks=[];let size=0;for await(const chunk of req){size+=chunk.length;if(size>65536){const e=Error('Payload too large');e.status=413;throw e;}chunks.push(chunk);}
@@ -40,16 +36,21 @@ async function workspaceFor(session){
  return workspace;
 }
 function reviewChanged(session){return session.state.reviewBusy||session.state.review?.status==='executing';}
-createServer(async(req,res)=>{
+if(process.env.NODE_ENV==='production'&&process.env.T3N_PILOT_OWNER_KEY)
+ throw Error('Owner wallet credentials must stay outside the web service.');
+const service=lifecycle(async(req,res)=>{
+ res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=(), payment=()');
+ res.setHeader('Cross-Origin-Resource-Policy','same-origin');
+ res.setHeader('Cross-Origin-Opener-Policy','same-origin');
  res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Cache-Control','no-store');
  res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Frame-Options','DENY');
  res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
  if(req.method==='GET'&&req.url==='/health')return json(res,200,{status:'ok'});
  if(req.method==='GET'&&req.url==='/api/readiness'){const status=await storage.report();return json(res,status.available?200:503,{status:status.available?'ready':'degraded',storage:status});}
  if(req.method==='GET'&&req.url==='/api/release')return json(res,200,release);
- if(req.method==='GET'&&assets.has(req.url)){const a=assets.get(req.url);res.setHeader('Content-Type',a.type);return res.end(a.body);}
+ if(req.method==='GET'&&assets.has(req.url)){return serveAsset(req,res,assets.get(req.url));}
  if(!['GET','POST'].includes(req.method))return bad(res,405,'Method not allowed');
- if(!isOriginAllowed(req))return bad(res,403,'Cross-origin request refused');
+ if(!allowedOrigin(req))return bad(res,403,'Cross-origin request refused');
  const session=visitor(req.headers.cookie);
  if(!session)return bad(res,429,'Visitor capacity reached; try later');
  if(session.fresh)res.setHeader('Set-Cookie','intentsync='+session.id+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=3600');
@@ -84,7 +85,7 @@ createServer(async(req,res)=>{
   }
   if(!writes.has(req.url))return bad(res,404,'Not found');
   const isAccess=req.url.startsWith('/api/workspaces/');
-  const budget=req.url==='/api/owner/start'?'ownerStart':req.url==='/api/owner/finish'?'ownerFinish':req.url.startsWith('/api/owner/')?'ownerAction':isAccess?'access':req.url==='/api/workspace/check'?'checks':['/api/intent','/api/reason'].includes(req.url)?'ai':'local';
+  const budget=req.url==='/api/owner/monitor'?'monitor':req.url==='/api/owner/prioritize'?'ai':req.url==='/api/owner/start'?'ownerStart':req.url==='/api/owner/finish'?'ownerFinish':req.url.startsWith('/api/owner/')?'ownerAction':isAccess?'access':req.url==='/api/workspace/check'?'checks':['/api/intent','/api/reason'].includes(req.url)?'ai':'local';
   if(req.url!=='/api/owner/leave'&&!allow(session.state,budget))return bad(res,429,'Request limit reached; try later');
   const payload=await body(req);
   if(req.url.startsWith('/api/owner/')){
@@ -161,4 +162,5 @@ createServer(async(req,res)=>{
   }
   const result=execute(payload);return json(res,200,{result,receipt:await storage.record(result,'direct',scope)});
  }catch(error){if(error instanceof OwnerFlowError)return bad(res,error.status,error.message);if(error instanceof StorageUnavailable)return bad(res,503,'Workspace storage unavailable. Confirm storage and reconcile any unconfirmed operation before retrying.');return bad(res,error?.status===413?413:req.method==='GET'?503:400,error?.status===413?'Payload too large':req.method==='GET'?'Workspace data unavailable':'Invalid or unsupported request');}finally{if(lockedWorkspace)workspaceMutations.delete(lockedWorkspace);if(mutation)session.state.mutationBusy=false;}
-}).listen(Number(process.env.PORT||3000),process.env.HOST||'127.0.0.1');
+},()=>storage.close());
+startRuntime(createServer({connectionsCheckingInterval:2000},service.request),service);

@@ -69,8 +69,9 @@ export function createPostgresStorage({url,poolFactory,now=Date.now,retryMs=5000
   const p=await getPool();
   // An actual write command that matches no rows proves the database is not
   // read-only. Confirm required SELECT/INSERT/UPDATE privileges as well.
-  await p.query(`UPDATE ${WORKSPACES} SET revision=revision WHERE false`);
-  const {rows:[r]}=await p.query(`SELECT
+  const {rows:[r]}=await p.query(`WITH write_probe AS (
+   UPDATE ${WORKSPACES} SET revision=revision WHERE false RETURNING revision
+  ) SELECT
    has_table_privilege('${WORKSPACES}','SELECT') AND has_table_privilege('${WORKSPACES}','INSERT') AND
    has_table_privilege('${WORKSPACES}','UPDATE') AND has_table_privilege('${RECEIPTS}','SELECT') AND
    has_table_privilege('${RECEIPTS}','INSERT') AND has_table_privilege('${PILOTS}','SELECT') AND

@@ -1,4 +1,6 @@
 // No public route accepts owner credentials, a DID override or private facts.
+import {privateIdentities} from './review-access.mjs';
+import {meteredOwnerCall} from './owner-credits.mjs';
 import {createHash} from 'node:crypto';
 import {sandboxSession,SandboxStageError} from './terminal3.mjs';
 import {grantPilotReview,resolvePilotAgent} from './delegated-pilot.mjs';
@@ -26,15 +28,16 @@ function validateResult(value,reference){
     value.decision!=='review_required'||value.route!=='escalate_exception')fail('private_review_response_unconfirmed');
  return {schema:value.schema,reference:value.reference,decision:value.decision,route:value.route,policySource:value.policySource,paymentExecuted:false};
 }
-export async function ownerPrivateOperation(mode,{env=process.env,session=sandboxSession,artifact=privateArtifact,authenticatedOwner}={}){
+export async function ownerPrivateOperation(mode,{env=process.env,session=sandboxSession,artifact=privateArtifact,authenticatedOwner,onBalance}={}){
  if(!['store','review','forget'].includes(mode))fail('invalid_owner_operation');
  const {owner,contract,reference}=parameters(env);
+ privateIdentities(owner,env.T3N_PILOT_AGENT_DID,contract);
  await step('local_private_artifact',artifact);
  if(!authenticatedOwner&&!env.T3N_PILOT_OWNER_KEY)fail('owner_credentials_missing');
  const auth=authenticatedOwner||await session({key:env.T3N_PILOT_OWNER_KEY});
  if(auth.trustAnchorConfigured!==true||auth.did?.value!==owner)fail('owner_identity_mismatch');
- const result=await step('owner_'+mode,()=>auth.client.executeAndDecode({contract_id:contract,contract_version:PRIVATE_VERSION,
-  function_name:mode,input:mode==='store'?smokeFacts(reference):{reference}}));
+ const result=await meteredOwnerCall(auth.client,'owner_'+mode,()=>auth.client.executeAndDecode({contract_id:contract,contract_version:PRIVATE_VERSION,
+  function_name:mode,input:mode==='store'?smokeFacts(reference):{reference}}),onBalance);
  if(mode==='review')return {mode:'owner_review',ownerIdentityVerified:true,contractExecuted:true,...validateResult(result,reference)};
  const flag=mode==='store'?'stored':'deleted';
  if(!strict(result,mode==='store'?'reference,stored':'deleted,reference')||result.reference!==reference||result[flag]!==true)fail('owner_'+mode+'_unconfirmed');

@@ -37,6 +37,7 @@ function viewFromHash(){const part=location.hash.slice(1);return Object.hasOwn(v
 function navigate(view,{historyMode='push',refresh=true,scroll=true}={}){
  if(!Object.hasOwn(views,view))return;
  if(state.keyPending&&view!=='settings'){alert('Save your workspace access key before leaving this page.',true);return;}
+ if(view!=='trust')stopWatch();
  const changed=state.view!==view;state.view=view;
  for(const key of Object.keys(views))show('#view-'+key,key===view);
  $$('nav button[data-view]').forEach(b=>{if(b.dataset.view===view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
@@ -117,7 +118,102 @@ function renderIntegration(report){
 }
 $('#integration-check').onclick=()=>action(async()=>{setText('#integration-note','Checking verified sandbox service…');renderIntegration(await api('/api/workspace/check',{}));});
 const ownerLabels={disabled:'Not enabled',workspace_required:'Workspace required',ready:'Ready to sign in',code_sent:'Code sent',authenticated:'Identity verified',stored:'Fictional case stored',granted:'Owner grant verified',executed:'Delegated review verified',deleted:'Fictional case deleted',unconfirmed:'Reconcile required'};
+const guidanceText={
+ reconcile:'Check the uncertain result before any further writes.',
+ stale:'This snapshot is over five minutes old. Run a fresh check.',
+ balance_unknown:'Balance unavailable. Check the owner session.',
+ fund:'Owner balance is zero. Fund the sandbox owner before storing a case.',
+ access_unknown:'Direct grant unavailable. Check access before continuing.',
+ conflict:'The grant exceeds or differs from the pilot scope. Request manual review.',
+ expired:'Remove the expired direct grant before renewal.',
+ expiring:'The direct grant expires within five minutes.',
+ consent:'The owner must authorize review of the stored case.',
+ deployment:'Check the registered contract, map and configured agent.',
+ acl:'The map is active but access rules could not be verified.',
+ organisation:'Ask the administrator to verify the organisation review grant.'
+};
+let watchOwner=null,watchTimer;
+function stopWatch(){
+ clearInterval(watchTimer);watchOwner=null;
+ setText('#monitor-auto','Watch every 3 min');
+ $('#monitor-auto').setAttribute('aria-pressed','false');
+ statusText('#monitor-mode','Manual','');
+}
+async function runMonitor(){
+ if(state.busy||state.view!=='trust'||!state.owner?.ownerIdentityVerified||document.hidden)return;
+ const epoch=state.scopeEpoch,request=++state.ownerRequest;
+ await action(async()=>{
+  try{
+   const report=await api('/api/owner/monitor',{});
+   if(epoch===state.scopeEpoch&&request===state.ownerRequest)renderOwner(report);
+  }catch(error){
+   stopWatch();
+   await refreshOwner();
+   throw error;
+  }
+ });
+}
+$('#monitor-check').onclick=runMonitor;
+$('#monitor-auto').onclick=()=>{
+ if(watchOwner)return stopWatch();
+ if(state.owner?.reconciliationRequired)return alert('Resolve the uncertain result before watching.',true);
+ watchOwner=state.owner.ownerDid;
+ setText('#monitor-auto','Stop watching');
+ $('#monitor-auto').setAttribute('aria-pressed','true');
+ statusText('#monitor-mode','Watching','good');
+ watchTimer=setInterval(runMonitor,180000);
+ if(!state.owner.monitor||Date.now()-state.owner.monitor.checkedAt>=60000)runMonitor();
+};
+$('#monitor-ai').onclick=()=>{
+ if(window.confirm('Send issue categories only to OpenAI for prioritization? This can use API credits.'))
+  ownerAction('prioritize',{confirm:true});
+};
+function renderMonitor(report){
+ if(!report?.ownerIdentityVerified||watchOwner&&watchOwner!==report.ownerDid)stopWatch();
+ const m=report?.monitor;
+ show('#monitor-controls',!!report?.ownerIdentityVerified);
+ show('#monitor-ai',!!m?.aiAvailable&&!m.priority);
+ setText('#monitor-time',m?'Last check · '+new Date(m.checkedAt).toLocaleTimeString()+' · Sandbox':'Sandbox · Read-only checks');
+ setText('#monitor-balance',m?.available??report?.availableCredits??'—');
+ const label=value=>value?.replaceAll('_',' ')||'—';
+ setText('#monitor-access',label(report?.accessState));
+ setText('#monitor-org',label(m?.organisation));
+ setText('#monitor-deploy',label(m?.deployment));
+ const alerts=$('#monitor-alerts');alerts.replaceChildren();
+ if(report?.reconciliationRequired)stopWatch();
+ if(!m){
+  alerts.textContent=report?.reconciliationRequired?guidanceText.reconcile:report?.ownerIdentityVerified?
+   'Check balance and access. Watching pauses in hidden tabs and stops when you leave Trust. Reviews require approval.':
+   'Sign in as the data owner to monitor sandbox access.';
+ }else{
+  if(m.priority)alerts.append(node('div','AI priority · '+guidanceText[m.priority],'good'));
+  for(const code of m.issues)alerts.append(node('div',guidanceText[code],'warn'));
+  if(!m.issues.length)alerts.append(node('div','No alerts from completed checks. Execution still requires confirmation.'));
+  if(m.deployment==='unchecked')alerts.append(node('div','Deployment checks require a case reference and enabled delegation.','muted'));
+
+ }
+}
+function renderRuns(runs){
+ const list=$('#monitor-runs');list.replaceChildren();
+ show('#monitor-history',!!state.workspace);
+ if(!runs)return list.append(node('div','Review history unavailable.','warn'));
+ if(!runs.length)return list.append(node('div','No delegated reviews recorded in this workspace.','muted'));
+ for(const r of runs.slice(0,5)){
+  const complete=r.status==='completed';
+  const result=complete?(r.activityLogReconciled?'Completed · audit matched':'Completed · audit pending'):'Unconfirmed · check evidence';
+  list.append(line(new Date(r.createdAt).toLocaleString(),result,complete&&r.activityLogReconciled?'good':'warn'));
+ }
+}
+
+let ownerExpiryTimer;
 function renderOwner(report){
+ clearTimeout(ownerExpiryTimer);
+ if(report?.memberGrantVerified&&report.grantExpiresAt){
+  const delay=report.grantExpiresAt*1000-Date.now();
+  if(delay>0)ownerExpiryTimer=setTimeout(()=>renderOwner({...report,accessState:'expired',memberGrantVerified:false,grantExpiresAt:null}),Math.min(delay,3600000));
+  else report={...report,accessState:'expired',memberGrantVerified:false,grantExpiresAt:null};
+ }
+ renderMonitor(report);
  state.owner=report;const phase=report?.status;
  statusText('#owner-state',ownerLabels[phase]||'Not checked',phase==='unconfirmed'||phase==='disabled'?'warn':report?.ownerIdentityVerified?'good':'');
  statusText('#gate-owner',!report?'Not checked':report.ownerIdentityVerified?'Verified':phase==='disabled'?'Not enabled':'Not verified',report?.ownerIdentityVerified?'good':report?'warn':'');
@@ -130,42 +226,61 @@ function renderOwner(report){
   line('Organisation grant readback',report?.organisationGrantVerified?'Verified':'Not verified',report?.organisationGrantVerified?'good':'warn'),
   line('Agent execution',report?.delegatedInvocationVerified?'Verified':'Not verified',report?.delegatedInvocationVerified?'good':'warn'),
   line('Activity log match',report?.activityLogReconciled?'Matched':'Not confirmed',report?.activityLogReconciled?'good':'warn'));
- if(report?.ownerDid)area.append(line('Owner DID',report.ownerDid));
+ if(report?.ownerIdentityVerified)area.append(line('Last balance (base units)',report.availableCredits??'Not checked',report.availableCredits==='0'?'warn':''));
+ show('#owner-credits',!!report?.ownerIdentityVerified);
+ show('#owner-access',!!report?.ownerIdentityVerified);
+ show('#owner-revoke',!!report?.ownerIdentityVerified&&['active','expired'].includes(report.accessState)&&phase!=='unconfirmed');
+ if(report?.ownerDid){
+  area.append(line('Owner DID',report.ownerDid),line('Configured agent',report.agentDid),
+   line('Contract tenant',report.tenantDid),line('Review contract',report.contract+' · '+report.contractVersion),
+   line('Direct grant',report.accessState));
+  if(report.accessState==='unconfirmed')area.append(line('Next step','Check direct grant again','warn'));
+  if(report.accessState==='conflict')area.append(line('Manual review required','Existing permissions differ from the pilot scope','warn'));
+  if(report.accessState==='expired')area.append(line('Grant expired','Remove the expired grant before renewal','warn'));
+ }
  if(report?.reference)area.append(line('Pilot reference',report.reference));
  if(report?.execution?.id)area.append(line('Execution ID',report.execution.id));
  if(report?.execution?.proof?.decision)area.append(line('Decision','Review required · escalate exception'));
  if(report?.grantExpiresAt)area.append(line('Grant expiry',new Date(report.grantExpiresAt*1000).toLocaleString('en-US')));
  const notes={workspace_required:'Create or open a workspace to continue.',ready:'Use your own Terminal 3 identity. Email verification is provided by Terminal 3.',code_sent:'Enter the code sent by Terminal 3. It is never retained by IntentSync.',authenticated:'Your separate owner identity has been verified. No contract execution yet.',stored:'The fixed fictional record was acknowledged by the registered contract.',granted:'Owner grant readback confirmed. The organisation grant and registered contract will be checked before invoking the agent.',executed:'Terminal 3 returned a correlated synthetic review result. The evidence is stored in this workspace; no payment or real-user adoption is recorded.',deleted:'The fictional record deletion was acknowledged. Any existing grant remains until expiry or revocation.',unconfirmed:'Copy the reference and reconcile the remote operation before retrying.'};
- setText('#owner-note',phase==='disabled'?(report?.reason||'Owner sign-in is not enabled.')+' No member or organisation authorization is verified.':report?.reason||notes[phase]||'Checking owner sign-in availability.');
+ setText('#owner-note',phase==='disabled'?(report?.reason||'Owner sign-in is not enabled.')+' No member or organisation authorization is verified.':report?.reason||(phase==='granted'&&!report.memberGrantVerified?'Check the direct grant before continuing.':notes[phase])||'Checking owner sign-in availability.');
  show('#owner-rows',!!report&&!['disabled','workspace_required'].includes(phase));
  show('#owner-open-workspace',phase==='workspace_required');show('#owner-login',phase==='ready');show('#owner-code',phase==='code_sent');
  show('#owner-actions',['code_sent','authenticated','stored','granted','executed','deleted','unconfirmed'].includes(phase));
- show('#owner-store',phase==='authenticated');show('#owner-grant',phase==='stored');show('#owner-execute',phase==='granted'&&report?.delegatedEnabled&&report?.memberGrantVerified);show('#owner-copy',!!report?.reference);show('#owner-reconcile',!!report?.canReconcile);show('#owner-forget',['stored','granted','executed'].includes(phase));
- setText('#owner-action-note',phase==='authenticated'?'Store a fixed fictional USD invoice in the registered sandbox contract. Map ACL readback may be unavailable.':phase==='stored'?'Authorize the configured agent to call review on this contract version for up to one hour. This grant is not limited to a single reference; use a synthetic-only owner identity.':phase==='unconfirmed'?'Do not repeat an uncertain write.':phase==='granted'?(report?.delegatedEnabled?'Run one synthetic review using your existing grant. A missing organisation grant blocks execution.':'Delegated execution is not enabled. Copy the reference for operator reconciliation.'):'executed'===phase?'Delete the fictional record when finished. Signing out does not revoke the grant.':'');
+ show('#owner-store',phase==='authenticated'&&report.availableCredits!=='0');show('#owner-grant',phase==='stored'&&!['expired','conflict','unknown','unconfirmed'].includes(report.accessState));show('#owner-execute',phase==='granted'&&report?.delegatedEnabled&&report?.memberGrantVerified);show('#owner-copy',!!report?.reference);show('#owner-reconcile',!!report?.canReconcile);show('#owner-forget',['stored','granted','executed'].includes(phase));
+ setText('#owner-action-note',phase==='authenticated'&&report.availableCredits==='0'?'Fund your sandbox owner identity, then check credits again.':phase==='authenticated'?'Store a fixed fictional USD invoice in the registered sandbox contract. Map ACL readback may be unavailable.':phase==='stored'?'Authorize the configured agent to call review on this contract version for up to one hour. This grant is not limited to a single reference; use a synthetic-only owner identity.':phase==='unconfirmed'?'Do not repeat an uncertain write.':phase==='granted'?(report?.delegatedEnabled?'Run one synthetic review using your existing grant. A missing organisation grant blocks execution.':'Delegated execution is not enabled. Copy the reference for operator reconciliation.'):'executed'===phase?'Delete the fictional record when finished. Signing out does not revoke the grant.':'');
 }
 async function refreshOwner(){
  const epoch=state.scopeEpoch,request=++state.ownerRequest;
  try{const report=await api('/api/owner/status');if(epoch===state.scopeEpoch&&request===state.ownerRequest)renderOwner(report);
   if(state.workspace){let evidence;try{evidence=await api('/api/owner/evidence');}catch{}
-   if(epoch===state.scopeEpoch&&request===state.ownerRequest){show('#owner-evidence',true);const runs=evidence?.runs;setText('#owner-evidence-count',runs?runs.filter(r=>r.status==='completed').length:'—');setText('#owner-evidence-pending',runs?runs.filter(r=>r.status!=='completed').length:'—');setText('#owner-evidence-audit',runs?runs.filter(r=>r.activityLogReconciled).length:'—');}}
+   if(epoch===state.scopeEpoch&&request===state.ownerRequest){show('#owner-evidence',true);const runs=evidence?.runs;renderRuns(runs);setText('#owner-evidence-count',runs?runs.filter(r=>r.status==='completed').length:'—');setText('#owner-evidence-pending',runs?runs.filter(r=>r.status!=='completed').length:'—');setText('#owner-evidence-audit',runs?runs.filter(r=>r.activityLogReconciled).length:'—');}}
   else if(epoch===state.scopeEpoch&&request===state.ownerRequest)show('#owner-evidence',false);
  }
- catch{if(epoch===state.scopeEpoch&&request===state.ownerRequest){renderOwner(null);setText('#owner-note','Owner status unavailable. Reload before continuing.');}}
+ catch{if(epoch===state.scopeEpoch&&request===state.ownerRequest){renderOwner(null);show('#monitor-history',false);$('#monitor-runs').replaceChildren();setText('#owner-note','Owner status unavailable. Reload before continuing.');}}
 }
 async function ownerAction(operation,payload){
  await action(async()=>{try{await api('/api/owner/'+operation,payload);}finally{await refreshOwner();}});
 }
 $('#owner-login').onsubmit=e=>{e.preventDefault();const f=new FormData(e.currentTarget);e.currentTarget.reset();ownerAction('start',{email:f.get('email'),consent:f.has('consent')});};
 $('#owner-code').onsubmit=e=>{e.preventDefault();const f=new FormData(e.currentTarget);e.currentTarget.reset();ownerAction('finish',{code:f.get('code')});};
+$('#owner-access').onclick=()=>ownerAction('access',{});
+$('#owner-revoke').onclick=()=>{
+ if(window.confirm('Remove the direct review grant for '+state.owner.agentDid+' on '+state.owner.contract+'? This affects all references. Organisation permissions stay unchanged.'))
+  ownerAction('revoke',{confirm:true});
+};
+$('#owner-credits').onclick=()=>ownerAction('credits',{});
 $('#owner-store').onclick=()=>ownerAction('store',{confirm:true});
 $('#owner-grant').onclick=()=>ownerAction('grant',{confirm:true});
-$('#owner-execute').onclick=()=>ownerAction('execute',{confirm:true});
+$('#owner-execute').onclick=()=>{
+ if(window.confirm('Run one delegated review of the fictional case? This can use sandbox credits.'))ownerAction('execute',{confirm:true});
+};
 $('#owner-reconcile').onclick=()=>ownerAction('reconcile',{confirm:true});
 $('#owner-forget').onclick=()=>ownerAction('forget',{confirm:true});
 $('#owner-leave').onclick=()=>ownerAction('leave',{});
 $('#owner-copy').onclick=async()=>{const data=state.owner;if(!data?.reference)return;try{await navigator.clipboard.writeText(JSON.stringify({ownerDid:data.ownerDid,reference:data.reference,contract:data.contract,environment:'sandbox',countsTowardAdoption:false},null,2));alert('Synthetic pilot reference copied.');}catch{alert('Copy the reference manually.',true);}};
 function wipeKey(){state.keyPending=false;setText('#access-key','');show('#created-key',false);show('#workspace-next',!!state.workspace);$('#create-form button').disabled=state.summary?.storage?.available===false;$('#restore-form button').disabled=state.summary?.storage?.available===false;$('#leave-workspace').disabled=false;}
-async function switchWorkspace(workspace){state.scopeEpoch++;state.ownerRequest++;state.caseRequest++;renderOwner(null);show('#owner-evidence',false);$('#owner-login').reset();$('#owner-code').reset();resetReview();state.cases=[];renderCases();renderIntegration(null);applyWorkspace(workspace);await refreshSummary();await refreshCases();await refreshOwner();}
+async function switchWorkspace(workspace){state.scopeEpoch++;state.ownerRequest++;state.caseRequest++;renderOwner(null);show('#monitor-history',false);$('#monitor-runs').replaceChildren();show('#owner-evidence',false);$('#owner-login').reset();$('#owner-code').reset();resetReview();state.cases=[];renderCases();renderIntegration(null);applyWorkspace(workspace);await refreshSummary();await refreshCases();await refreshOwner();}
 $('#create-form').onsubmit=e=>{e.preventDefault();const form=e.currentTarget;action(async()=>{if(state.keyPending)throw Error('Save the current workspace access key first.');const f=new FormData(form);const d=await api('/api/workspaces/create',{name:f.get('name'),policy:{currency:f.get('currency'),limitCents:Number(f.get('limit'))}});wipeKey();setText('#access-key',d.accessKey);state.keyPending=true;show('#created-key',true);show('#workspace-next',false);$('#create-form button').disabled=true;$('#restore-form button').disabled=true;$('#leave-workspace').disabled=true;navigate('settings',{refresh:false});await switchWorkspace(d.workspace);form.reset();alert('Workspace created. Save the access key before leaving.');});};
 $('#copy-key').onclick=async()=>{try{await navigator.clipboard.writeText($('#access-key').textContent);alert('Workspace access key copied.');}catch{alert('Copy the access key manually; clipboard is unavailable.',true);}};
 $('#hide-key').onclick=wipeKey;

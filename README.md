@@ -209,3 +209,11 @@ Set `UI_SCREENSHOT_DIR` to a local directory to capture review, case and trust s
 - GET /api/evidence/:id: current session's receipt, with checksum verification.
 
 The demo limits metered operations and stores session state in process memory, so restart clears in-memory authorization and local review replay state. Receipts are scoped to the authenticated workspace or guest visitor session and stored in the selected persistent backend. Delegated execution claims and results are durable; local authentication still expires on restart. Guest authorization is not recoverable after restart. Checksums detect accidental corruption, not malicious rewriting. Production adoption requires verified enterprise policy/facts, organizational identity and delegation, durable multi-instance storage, retention controls, and integration with authoritative business systems.
+
+See [Sandbox owner credits](docs/owner-credits.md) for balance checks and optional wallet enrollment.
+
+See [Direct review access](docs/review-access.md) for owner identity checks, expiry and scoped revocation.
+
+See [Review monitor](docs/review-monitor.md) for supervised sandbox checks and optional AI prioritization.
+
+See [Production readiness and recovery](docs/production-readiness.md) for the deployment checks, storage probes and rollback procedure.

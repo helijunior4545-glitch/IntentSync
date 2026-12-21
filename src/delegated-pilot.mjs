@@ -1,3 +1,4 @@
+import {readReviewRows,reviewState} from './review-access.mjs';
 // Operator-only pilot integration. No public browser can supply a DID or a key.
 // The agent's opaque key is distinct from the tenant and the human owner.
 import {createHash,randomUUID} from 'node:crypto';
@@ -57,14 +58,10 @@ export async function grantPilotReview({env=process.env,session=sandboxSession,n
  const grant={grantee:agent,contract_id:contract,version_req:'='+version,function:'review',scopes:[],
   allowed_hosts:[],window:{valid_from_secs:timestamp,valid_until_secs:timestamp+3600}};
  const read=async()=>{
-  const doc=await step('member_delegation_read',()=>client.getMemberDelegation());
-  if(!Array.isArray(doc?.grants))throw new SandboxStageError('member_delegation_response_unconfirmed');
-  return doc.grants.filter(row=>row?.grantee===agent&&row.contract_id===contract&&(exclusive||row.function==='review'||row.function==='*'));
+  const rows=await readReviewRows(client,agent,contract);
+  return rows.filter(row=>exclusive||row.function==='review'||row.function==='*');
  };
- const matches=row=>row.function==='review'&&row.version_req===grant.version_req&&
-  Array.isArray(row.scopes)&&row.scopes.length===0&&Array.isArray(row.allowed_hosts)&&row.allowed_hosts.length===0&&
-  Number(row.window?.valid_from_secs)<=timestamp&&Number(row.window?.valid_until_secs)>timestamp&&
-  Number(row.window?.valid_until_secs)<=timestamp+3600;
+ const matches=row=>reviewState([row],contract,version,now())==='active';
  const existing=await read();
  if(existing.length){
   if(existing.length===1&&matches(existing[0]))return {memberGrantVerified:true,alreadyGranted:true,organisationGrantVerified:false,grantExpiresAt:Number(existing[0].window.valid_until_secs)};

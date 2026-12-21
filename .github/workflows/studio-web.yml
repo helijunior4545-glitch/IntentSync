@@ -91,6 +91,7 @@ jobs:
           test "$(docker image inspect --format '{{len .Config.OnBuild}}' "$IMAGE:$GITHUB_SHA")" = 0
           test "$(docker image inspect --format '{{len .Config.Volumes}}' "$IMAGE:$GITHUB_SHA")" = 0
           docker run --rm --read-only --network none --cap-drop ALL --security-opt no-new-privileges "$IMAGE:$GITHUB_SHA" node scripts/t3-sdk-check.mjs
+          docker run --rm --read-only --network none --cap-drop ALL --security-opt no-new-privileges -e PUBLIC_ORIGIN=https://ci.example "$IMAGE:$GITHUB_SHA" node scripts/check-deployment.mjs
           trap 'docker rm -f intentsync-ci intentsync-pg-ci >/dev/null 2>&1 || true; docker network rm intentsync-pg-ci-net >/dev/null 2>&1 || true' EXIT
           docker run -d --name intentsync-ci --read-only --tmpfs /app/data:rw,nosuid,noexec,uid=10001,gid=10001 --cap-drop ALL --security-opt no-new-privileges -p 127.0.0.1:3000:3000 "$IMAGE:$GITHUB_SHA"
           curl --retry 25 --retry-connrefused --retry-all-errors --retry-delay 1 --max-time 5 -fsS http://127.0.0.1:3000/health
@@ -118,7 +119,7 @@ jobs:
             sleep 1
           done
           docker exec intentsync-pg-ci pg_isready -h 127.0.0.1 -U intentsync -d intentsync_test
-          docker run -d --name intentsync-ci --network intentsync-pg-ci-net --read-only --cap-drop ALL --security-opt no-new-privileges -e DATABASE_URL=postgresql://intentsync:ci-disposable@intentsync-pg-ci:5432/intentsync_test "$IMAGE:$GITHUB_SHA"
+          docker run -d --name intentsync-ci --network intentsync-pg-ci-net --read-only --cap-drop ALL --security-opt no-new-privileges -e PUBLIC_ORIGIN=https://ci.example -e DATABASE_URL=postgresql://intentsync:ci-disposable@intentsync-pg-ci:5432/intentsync_test "$IMAGE:$GITHUB_SHA"
           test "$(docker inspect -f '{{.HostConfig.ReadonlyRootfs}} {{len .Mounts}}' intentsync-ci)" = 'true 0'
           docker exec intentsync-ci node --input-type=module -e '
             import assert from "node:assert/strict";
@@ -129,7 +130,7 @@ jobs:
             const created=await fetch(base+"/api/workspaces/create",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:"CI workspace",policy:{currency:"USD",limitCents:1000}})});
             assert.equal(created.status,201);
             const cookie=created.headers.get("set-cookie").split(";")[0];
-            const r=await fetch(base+"/api/execute",{method:"POST",headers:{"Content-Type":"application/json",Cookie:cookie},body:JSON.stringify({operation:"sha256",text:"hello"})});
+            const r=await fetch(base+"/api/execute",{method:"POST",headers:{"Content-Type":"application/json",Origin:"https://ci.example",Cookie:cookie},body:JSON.stringify({operation:"sha256",text:"hello"})});
             assert.equal(r.status,200);const {receipt}=await r.json();
             assert.equal((await fetch(base+"/api/evidence/"+receipt.id,{headers:{Cookie:cookie}})).status,200);
             console.log("PostgreSQL read-only runtime validated");

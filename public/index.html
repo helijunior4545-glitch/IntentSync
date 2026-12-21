@@ -108,13 +108,29 @@
      <div class="gate"><svg class="icon" aria-hidden="true"><use href="#i-review"/></svg><div><span>Member grant</span><strong id="gate-grant">Not verified</strong></div></div>
      <div class="gate"><svg class="icon" aria-hidden="true"><use href="#i-trust"/></svg><div><span>Delegated execution</span><strong id="gate-execution">Not verified</strong></div></div>
     </div>
+    <section class="panel monitor" aria-labelledby="monitor-title">
+     <div class="panel-heading"><div><h2 id="monitor-title">Review monitor</h2><p id="monitor-time">Sandbox · Read-only checks</p></div><span id="monitor-mode" class="tag">Manual</span></div>
+     <div class="monitor-grid">
+      <div><span>Owner credits · base units</span><strong id="monitor-balance">—</strong></div>
+      <div><span>Direct grant</span><strong id="monitor-access">—</strong></div>
+      <div><span>Contract, map &amp; agent</span><strong id="monitor-deploy">—</strong></div>
+      <div><span>Organisation grant</span><strong id="monitor-org">—</strong></div>
+     </div>
+     <div id="monitor-alerts" role="status"></div>
+     <div class="actions hidden" id="monitor-controls">
+      <button type="button" class="button secondary" id="monitor-check">Check now</button>
+      <button type="button" class="button secondary" aria-pressed="false" id="monitor-auto">Watch every 3 min</button>
+      <button type="button" class="button secondary hidden" id="monitor-ai">Prioritize with AI</button>
+     </div>
+     <div id="monitor-history" class="hidden"><h3>Recent workspace reviews</h3><div id="monitor-runs"></div></div>
+    </section>
     <div class="trust-layout"><div class="panel-column">
      <section class="panel owner-card" id="owner-panel"><div class="panel-heading"><div><h2>Data owner</h2><p>Terminal 3 · sandbox</p></div><span class="tag" id="owner-state">Not checked</span></div>
       <p class="muted" id="owner-note" role="status">Checking owner sign-in availability.</p>
       <button id="owner-open-workspace" class="button primary hidden" data-view="settings">Open a workspace</button>
       <form id="owner-login" class="hidden"><label>Email<input name="email" type="email" autocomplete="email" maxlength="254" required></label><label class="owner-consent"><input name="consent" type="checkbox" required><span>I agree to send my email to Terminal 3 for sandbox identity verification. Only fictional case data will be used.</span></label><button class="button primary">Send verification code</button></form>
       <form id="owner-code" class="hidden"><label>Verification code<input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{4,10}" maxlength="10" required></label><button class="button primary">Verify identity</button></form>
-      <div id="owner-actions" class="hidden"><p class="muted" id="owner-action-note"></p><div class="actions"><button class="button primary hidden" id="owner-store" type="button">Store fictional case</button><button class="button primary hidden" id="owner-grant" type="button">Authorize review for 1 hour</button><button class="button primary hidden" id="owner-execute" type="button">Run delegated review</button><button class="button secondary hidden" id="owner-reconcile" type="button">Check uncertain result</button><button class="button secondary hidden" id="owner-forget" type="button">Delete fictional case</button><button class="button secondary hidden" id="owner-copy" type="button">Copy pilot reference</button><button class="button secondary" id="owner-leave" type="button">Sign out</button></div></div>
+      <div id="owner-actions" class="hidden"><p class="muted" id="owner-action-note"></p><div class="actions"><button class="button secondary hidden" id="owner-access" type="button">Check direct grant</button><button class="button secondary hidden" id="owner-revoke" type="button">Revoke review access</button><button class="button secondary hidden" id="owner-credits" type="button">Check credits</button><button class="button primary hidden" id="owner-store" type="button">Store fictional case</button><button class="button primary hidden" id="owner-grant" type="button">Authorize review for 1 hour</button><button class="button primary hidden" id="owner-execute" type="button">Run delegated review</button><button class="button secondary hidden" id="owner-reconcile" type="button">Check uncertain result</button><button class="button secondary hidden" id="owner-forget" type="button">Delete fictional case</button><button class="button secondary hidden" id="owner-copy" type="button">Copy pilot reference</button><button class="button secondary" id="owner-leave" type="button">Sign out</button></div></div>
       <div id="owner-rows" class="data-rows"></div>
       <div id="owner-evidence" class="data-rows hidden"><div class="line"><span>Recorded delegated reviews (latest 50)</span><strong id="owner-evidence-count">—</strong></div><div class="line"><span>Unconfirmed attempts</span><strong id="owner-evidence-pending">—</strong></div><div class="line"><span>Activity log matches</span><strong id="owner-evidence-audit">—</strong></div><a class="external" href="/api/owner/evidence" target="_blank" rel="noopener noreferrer">View evidence JSON ↗</a><p class="muted">Synthetic execution evidence only. Activity matches do not attest a private reference. No adoption is counted.</p></div>
       <p class="muted">Never enter wallet keys or API keys here.</p><details class="safety-details"><summary>Owner security &amp; scope</summary><p>This pilot cannot authorize payments or real private records. Signing out does not revoke a delegation already granted.</p><a class="external" href="https://terminal3.io/products/agent-developer-kit" target="_blank" rel="noopener noreferrer">Terminal 3 onboarding ↗</a></details>

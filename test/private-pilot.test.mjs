@@ -58,7 +58,7 @@ test('uncertain map creation is returned as reconciliation required; registratio
  assert.equal(report.reconciliationRequired,true);assert.equal(report.mapCreateAccepted,false);assert.equal(report.contractId,id);assert.equal(f.calls.length,2);
 });
 test('owner credentials are separate, self calls omit pii_did and review/forget pass only reference',async()=>{
- const calls=[];const session=async opts=>{assert.equal(opts.key,'owner-test');return {did:{value:owner},trustAnchorConfigured:true,client:{executeAndDecode:async req=>{calls.push(req);return req.function_name==='store'?{stored:true,reference}:req.function_name==='forget'?{deleted:true,reference}:output}}}};
+ const calls=[];const session=async opts=>{assert.equal(opts.key,'owner-test');return {did:{value:owner},trustAnchorConfigured:true,client:{getUsage:async()=>({balance:{available:1}}),executeAndDecode:async req=>{calls.push(req);return req.function_name==='store'?{stored:true,reference}:req.function_name==='forget'?{deleted:true,reference}:output}}}};
  for(const mode of ['store','review','forget'])assert.equal((await ownerPrivateOperation(mode,{env,artifact,session})).contractExecuted,true);
  assert.equal(calls[0].input.amountCents,1200000);assert.ok(calls.every(req=>!Object.hasOwn(req,'pii_did')));
  assert.deepEqual(calls[1].input,{reference});assert.deepEqual(calls[2].input,{reference});

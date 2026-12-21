@@ -209,6 +209,50 @@ def run(browser, origin, width, height, touch, screenshot_dir=None):
     assert ledger["syntheticOnly"] is True and ledger["countsTowardAdoption"] is False and ledger["runs"] == []
     assert not page.locator("#owner-execute").is_visible()
     no_overflow(page, "workspace evidence")
+    # Simulate a verified sandbox owner without giving the browser wallet keys.
+    report = dict(status="granted", ownerIdentityVerified=True, accessState="active",
+                  ownerDid="did:t3n:"+"1"*40, agentDid="did:t3n:"+"2"*40,
+                  tenantDid="did:t3n:"+"3"*40, contractVersion="0.1.0",
+                  contract="z:"+"3"*40+":intentsync-private-review",
+                  memberGrantVerified=True, stored=True, delegatedEnabled=True,
+                  grantExpiresAt=int(time.time())+1200)
+    page.route("**/api/owner/status", lambda route: route.fulfill(json=report))
+    calls = []
+    def revoke(route):
+        calls.append(route.request.post_data_json)
+        report.update(status="stored", memberGrantVerified=False, accessState="revoked", grantExpiresAt=None)
+        route.fulfill(json=report)
+    page.route("**/api/owner/revoke", revoke)
+    nav(page, "review")
+    nav(page, "trust")
+    expect(page.locator("#owner-revoke")).to_be_visible()
+    expect(page.locator("#owner-rows")).to_contain_text(report["tenantDid"])
+    no_overflow(page, "direct review grant")
+    def monitor(route):
+        assert route.request.post_data_json == {}
+        report["monitor"] = dict(checkedAt=int(time.time()*1000), available="0",
+                                 deployment="verified", organisation="not_verified",
+                                 issues=["fund","organisation"])
+        route.fulfill(json=report)
+    page.route("**/api/owner/monitor", monitor)
+    page.locator("#monitor-auto").click()
+    expect(page.locator("#monitor-mode")).to_have_text("Watching")
+    expect(page.locator("#monitor-alerts")).to_contain_text("balance is zero")
+    expect(page.locator("#monitor-balance")).to_have_text("0")
+    no_overflow(page, "monitor")
+    page.locator("#monitor-auto").click()
+    expect(page.locator("#monitor-mode")).to_have_text("Manual")
+    page.once("dialog", lambda dialog: dialog.dismiss())
+    page.locator("#owner-execute").click()
+    report.pop("monitor")
+    page.once("dialog", lambda dialog: dialog.dismiss())
+    page.locator("#owner-revoke").click()
+    assert calls == []
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.locator("#owner-revoke").click()
+    expect(page.locator("#owner-rows")).to_contain_text("revoked")
+    expect(page.locator("#owner-execute")).to_be_hidden()
+    assert calls == [{"confirm": True}]
     assert not errors, errors
     assert not external_requests, external_requests
     context.close()

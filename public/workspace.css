@@ -323,3 +323,14 @@ td .button { min-height: 32px; }
 /* Keep async feedback visible after an action lower in a long mobile view. */
 .alert { position: sticky; top: calc(var(--header) + 6px); z-index: 10; box-shadow: 0 7px 20px #08101950; }
 .working .button.primary { cursor: progress; }
+
+.monitor { margin-bottom:14px; }
+.monitor-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+.monitor-grid > div { background:var(--panel-inset); border-radius:8px; padding:12px; }
+.monitor-grid span, #monitor-history h3 { font-size:12px; color:var(--muted); }
+.monitor-grid strong { display:block; font-size:16px; margin-top:5px; overflow-wrap:anywhere; }
+#monitor-alerts { margin:12px 0; font-size:13px; line-height:1.6; }
+#monitor-history { border-top:1px solid var(--border); margin-top:15px; padding-top:12px; }
+#monitor-history h3 { margin:0 0 6px; }
+#monitor-auto[aria-pressed=true] { color:var(--accent); border-color:var(--accent); }
+@media(max-width:820px){.monitor-grid {grid-template-columns:repeat(2,minmax(0,1fr));}}

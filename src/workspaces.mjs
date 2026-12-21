@@ -1,5 +1,5 @@
 import {DatabaseSync} from 'node:sqlite';
-import {mkdirSync} from 'node:fs';
+import {mkdirSync,statSync} from 'node:fs';
 import {dirname,join} from 'node:path';
 import {createHash,randomBytes,randomUUID} from 'node:crypto';
 import {validPilotScope} from './delegated-review.mjs';
@@ -30,9 +30,16 @@ export function openWorkspaceStore(path=process.env.WORKSPACE_DB_PATH||join(proc
  CREATE INDEX IF NOT EXISTS pilot_runs_workspace ON pilot_runs(workspace,created_at DESC);
  BEGIN IMMEDIATE; ROLLBACK;`);}
  catch(error){db.close();throw error;}
+ const original=path===':memory:'?null:statSync(path);
  const get=id=>workspaceView(db.prepare('SELECT id,name,created_at,currency,limit_cents,revision FROM workspaces WHERE id=?').get(id));
  const scope=(workspace,key)=>{if(!validPilotScope(workspace,key))throw Error('Invalid pilot scope');};
  return {get,close:()=>db.close(),
+ checkFile(){
+  if(!original)return;
+  const current=statSync(path);
+  if(current.dev!==original.dev||current.ino!==original.ino)throw Error('Workspace database changed');
+ },
+ probe(){db.exec('BEGIN IMMEDIATE; ROLLBACK;');},
  getPilotRun(workspace,key){scope(workspace,key);const row=db.prepare('SELECT payload FROM pilot_runs WHERE workspace=? AND id=?').get(workspace,key);return row?JSON.parse(row.payload):null;},
  listPilotRuns(workspace){scope(workspace,'0'.repeat(64));return db.prepare('SELECT payload FROM pilot_runs WHERE workspace=? ORDER BY created_at DESC,id LIMIT 50').all(workspace).map(row=>JSON.parse(row.payload));},
  claimPilotRun(workspace,key,payload){scope(workspace,key);return db.prepare("INSERT INTO pilot_runs VALUES(?,?,'pending',?,?) ON CONFLICT(id) DO NOTHING").run(key,workspace,payload.createdAt,JSON.stringify(payload)).changes===1;},
