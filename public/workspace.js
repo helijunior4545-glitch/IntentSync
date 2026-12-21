@@ -1,6 +1,6 @@
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const state={workspace:null,summary:null,cases:[],current:null,busy:false,view:'review',integration:null,selectedReceipt:null,scopeEpoch:0,owner:null,ownerRequest:0,caseRequest:0,keyPending:false};
-const views={review:'Review desk',cases:'Case inbox',evidence:'Evidence',trust:'Trust & agents',settings:'Workspace'};
+const views={review:'Review desk',cases:'Case inbox',evidence:'Evidence',trust:'Trust Center',settings:'Workspace'};
 const caseStatuses={rejected:'Rejected',exception_pending:'Exception pending',finance_pending:'Finance review pending'};
 const routes={reject_request:'Reject request',escalate_exception:'Escalate exception',queue_for_finance_review:'Recommend finance review'};
 const decisions={blocked:'Blocked by policy',review_required:'Exception review required',eligible_for_review:'Eligible for finance review'};
@@ -24,12 +24,9 @@ const compactLayout=matchMedia('(max-width: 820px)');
 function arrangePanelColumns(){
  const active=document.activeElement;
  const [reviewPrimary,reviewSecondary]=$$('.review-layout > .panel-column');
- const [trustPrimary,trustSecondary]=$$('.trust-layout > .panel-column');
  const compact=compactLayout.matches;
  reviewPrimary.append($('.compose-panel'),$(compact?'.decision-panel':'.policy-card'));
  reviewSecondary.append($(compact?'.policy-card':'.decision-panel'),$('.evidence-card'));
- trustPrimary.append($('.owner-card'),$(compact?'.integration-card':'.adoption-card'));
- trustSecondary.append($(compact?'.adoption-card':'.integration-card'),$('.release-card'));
  if(active&&active!==document.body&&active.isConnected&&active!==document.activeElement)active.focus({preventScroll:true});
 }
 arrangePanelColumns();compactLayout.addEventListener('change',arrangePanelColumns);
@@ -45,7 +42,7 @@ function navigate(view,{historyMode='push',refresh=true,scroll=true}={}){
  if(historyMode==='push'&&location.hash!=='#'+view)history.pushState(null,'','#'+view);
  if(historyMode==='replace'&&location.hash!=='#'+view)history.replaceState(null,'','#'+view);
  if(refresh&&(view==='cases'||view==='evidence'))refreshCases();
- if(refresh&&view==='trust')refreshOwner();
+ if(refresh&&view==='trust')enterTrust();
  if(changed&&scroll)window.scrollTo({top:0,behavior:'instant'});
 }
 $$('[data-view]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.view)));
@@ -60,9 +57,9 @@ function steps(stage){
  statusText('#review-status',['Awaiting input','Clarification','Awaiting confirmation','Recording','Recorded'][stage]||'Awaiting input',stage===4?'good':stage===2?'warn':'');
 }
 function revealPanel(id,view){if(state.view!==view)return;const panel=$(id);if(matchMedia('(max-width: 820px)').matches){panel.focus({preventScroll:true});panel.scrollIntoView({block:'start',behavior:'instant'});}}
-function resetReview(){state.current=null;state.selectedReceipt=null;$('#review').replaceChildren(scenarios);$('#latest-evidence').className='empty compact';$('#latest-evidence').replaceChildren(document.createTextNode('A confirmed review creates an application receipt.'));$('#evidence').replaceChildren(empty('Select a receipt to inspect its contents.'));$('#reason-result').replaceChildren();setText('#structured-status','');steps(0);}
+function resetReview(){state.current=null;intro();state.selectedReceipt=null;$('#review').replaceChildren(scenarios);$('#latest-evidence').className='empty compact';$('#latest-evidence').replaceChildren(document.createTextNode('A confirmed review creates an application receipt.'));$('#evidence').replaceChildren(empty('Select a receipt to inspect its contents.'));$('#reason-result').replaceChildren();setText('#structured-status','');steps(0);}
 function applyWorkspace(workspace){state.workspace=workspace;show('#workspace-next',!!workspace&&!state.keyPending);const p=workspace?.policy;setText('#workspace-name',workspace?.name||'Guest workspace');$('.workspace-selector').title=workspace?.name||'Guest workspace';setText('#workspace-type',workspace?'Access-key workspace':'Session only');setText('#workspace-initial',(workspace?.name||'I').slice(0,1).toUpperCase());setText('#open-workspace',workspace?'Workspace settings':'Open workspace');$('#workspace-button').setAttribute('aria-label',workspace?'Workspace settings':'Open workspace');setText('#case-scope',workspace?.name||'Guest session only');setText('#policy-caption',p?'Workspace policy · revision '+p.revision:'Guest-supplied policy');const ps=$('#policy-summary');ps.replaceChildren(line('Policy source',p?'Workspace configured':'Visitor supplied'),line('Currency',p?.currency||'Request currency'),line('Review limit',p?money(p.limitCents,p.currency):'Request supplied'),line('Invoice / vendor flags','Self-declared'));const wd=$('#workspace-details');wd.replaceChildren(line('Name',workspace?.name||'Guest workspace'),line('Access',workspace?'Workspace access key':'Temporary session'),line('Data owner session','See Trust & agents'));show('#leave-workspace',!!workspace);$('#policy-fields').disabled=!p;$('#review-limit').readOnly=!!p;$('#review-currency').disabled=!!p;if(p){$('#review-limit').value=p.limitCents;$('#review-currency').value=p.currency;const f=$('#policy-form');f.elements.currency.value=p.currency;f.elements.limit.value=p.limitCents;setText('#policy-status','Revision '+p.revision+' · server-enforced');}else{setText('#policy-status','Open a workspace to edit its policy.');}}
-function renderSummary(d){state.summary=d;applyWorkspace(d.workspace);updateConversion();const t=d.caseTotals,available=d.storage?.available!==false;show('#storage-alert',!available);setText('#metric-recorded',t?.recorded??'—');setText('#metric-exceptions',t?.exceptionPending??'—');setText('#metric-terminal',t?.terminal3??'—');setText('#case-count',t?.recorded??'—');setText('#analytics-local',t?.local??'—');setText('#analytics-remote',t?.terminal3??'—');$('#create-form button').disabled=!available||state.keyPending;$('#restore-form button').disabled=!available||state.keyPending;$('#leave-workspace').disabled=state.keyPending;if(!available){$('#policy-fields').disabled=true;setText('#policy-status','Persistent storage is unavailable.');if(d.workspaceUnavailable){setText('#workspace-name','Workspace unavailable');setText('#workspace-type','Storage offline');show('#leave-workspace',true);}}renderIntegration(d.integration);if(state.current?.workflow.status==='awaiting_confirmation')renderReview(state.current.plan,state.current.workflow);}
+function renderSummary(d){state.summary=d;applyWorkspace(d.workspace);intro();activity(d);updateConversion();const t=d.caseTotals,available=d.storage?.available!==false;show('#storage-alert',!available);setText('#metric-recorded',t?.recorded??'—');setText('#metric-exceptions',t?.exceptionPending??'—');setText('#metric-terminal',t?.terminal3??'—');setText('#case-count',t?.recorded??'—');setText('#analytics-local',t?.local??'—');setText('#analytics-remote',t?.terminal3??'—');$('#create-form button').disabled=!available||state.keyPending;$('#restore-form button').disabled=!available||state.keyPending;$('#leave-workspace').disabled=state.keyPending;if(!available){$('#policy-fields').disabled=true;setText('#policy-status','Persistent storage is unavailable.');if(d.workspaceUnavailable){setText('#workspace-name','Workspace unavailable');setText('#workspace-type','Storage offline');show('#leave-workspace',true);}}if(d.integration||!state.integration&&!checking)renderIntegration(d.integration);if(state.current?.workflow.status==='awaiting_confirmation')renderReview(state.current.plan,state.current.workflow);}
 async function refreshSummary(){const epoch=state.scopeEpoch;try{const report=await api('/api/workspace');if(epoch===state.scopeEpoch)renderSummary(report);}catch(e){alert('Workspace status unavailable. '+e.message,true);}}
 function caseRow(item){
  const tr=node('tr'),a=node('td');a.dataset.label='Request';a.append(node('strong',money(item.amountCents,item.currency)),node('small',item.id.slice(0,8)));
@@ -151,7 +148,7 @@ function revise(f){
  fields.amount.focus();
 }
 
-function renderReview(plan,workflow){state.current={plan,workflow};const review=$('#review');review.replaceChildren(node('h3',decisions[plan.decision],('decision-label '+(plan.decision==='blocked'?'bad':plan.decision==='review_required'?'warn':'good'))));const f=plan.input;review.append(decisionBrief(f,workflow.route));
+function renderReview(plan,workflow){state.current={plan,workflow};intro();const review=$('#review');review.replaceChildren(node('h3',decisions[plan.decision],('decision-label '+(plan.decision==='blocked'?'bad':plan.decision==='review_required'?'warn':'good'))));const f=plan.input;review.append(decisionBrief(f,workflow.route));
  const checks=node('details');
  checks.append(node('summary','Review inputs and checks'),line('Requested amount',money(f.amountCents,f.currency)),line('Policy limit',money(f.limitCents,f.currency)),line('Policy source',plan.policySource==='workspace_configured'?'Workspace revision '+plan.policyRevision:'Visitor supplied'),line('Invoice verification',f.invoiceVerified?'Pass':'Fail',f.invoiceVerified?'good':'bad'),line('Vendor verification',f.vendorVerified?'Pass':'Fail',f.vendorVerified?'good':'bad'),line('Amount within limit',f.amountCents<=f.limitCents?'Pass':'Fail',f.amountCents<=f.limitCents?'good':'bad'),details('Inspect compiled plan',plan));review.append(checks);
  if(['declined','clarification_requested'].includes(workflow.status)){
@@ -171,7 +168,8 @@ function renderReview(plan,workflow){state.current={plan,workflow};const review=
   review.append(note);
   return;
  }
- if(workflow.status==='completed'){review.append(node('p','Confirmed and recorded. No payment authorized.','result'));const latest=$('#latest-evidence');latest.className='';latest.replaceChildren(line('Decision',decisions[workflow.receipt.outcome.decision]),line('Runtime',workflow.receipt.outcome.runtime==='local'?'Local':'Terminal 3 sandbox'),button('Inspect receipt','secondary',()=>openReceipt(workflow.receipt.id)));showReceipt(workflow.receipt);steps(4);refreshSummary();refreshCases();return;}
+ if(workflow.status==='completed'){review.append(node('p','Confirmed and recorded. No payment authorized.','result'));review.append(button('View decision receipt','primary',()=>openReceipt(workflow.receipt.id)));
+ const latest=$('#latest-evidence');latest.className='';latest.replaceChildren(line('Decision',decisions[workflow.receipt.outcome.decision]),line('Runtime',workflow.receipt.outcome.runtime==='local'?'Local':'Terminal 3 sandbox'),button('Inspect receipt','secondary',()=>openReceipt(workflow.receipt.id)));showReceipt(workflow.receipt);steps(4);refreshSummary();refreshCases();return;}
  if(workflow.status==='failed'){review.append(node('p',workflow.failure,'bad'));steps(2);statusText('#review-status','Not recorded','bad');return;}
  if(workflow.status==='executing'){review.append(node('p','Execution in progress. Refresh to check the result.'));steps(3);return;}
  steps(2);if(state.summary?.storage?.available===false){statusText('#review-status','Preview only','warn');review.append(node('p','Preview only. Confirmation requires writable storage so the outcome can be recorded.','warn'));return;}const box=node('div',undefined,'banner');box.append(node('p','Confirm this exact plan to record the policy decision. This does not authorize a payment.'));const actions=node('div',undefined,'actions');actions.append(button('Confirm local review','primary',()=>complete('local')));if(workflow.sandboxAvailable){actions.append(button('Confirm in Terminal 3','secondary',()=>complete('terminal3')));box.append(node('p','Terminal 3 mode submits synthetic facts under the service identity, not your DID.','muted'));}else{box.append(node('p','Remote public review contract is not configured. Local mode is available and never claims confidential execution.','muted'));}box.append(actions);
@@ -194,7 +192,101 @@ function preview(kind){
  const amount=kind!=='over'?Math.max(1,Math.floor(limit*0.8)):limit<Number.MAX_SAFE_INTEGER?Math.min(Number.MAX_SAFE_INTEGER,limit+Math.max(1,Math.floor(limit/5))):limit;
  f.elements.amount.value=String(amount);f.elements.invoice.checked=true;f.elements.vendor.checked=kind!=='vendor';updateConversion();f.requestSubmit();
 };
+function intro(){
+ const landing=!state.current&&!state.workspace;
+ show('#start-here',landing);
+ show('#resume',!landing);
+ const sample=$('#sample-preview');
+ if(landing)$('#start-here .actions').prepend(sample);
+ else $('#resume').append(sample);
+ sample.firstChild.textContent=landing?'Try a free review ':'Preview sample ';
+}
+function activity(report){
+ const totals=report.caseTotals;
+ setText('#activity-scope',report.workspace?'This workspace':'This session');
+ const current=state.current?.workflow.status==='awaiting_confirmation';
+ setText('#receipt-hint',!totals?'Receipt storage is unavailable.':totals.recorded?
+  'Inspect the decision, policy and runtime behind each receipt.':
+  current?'Your review is ready. Confirm it to create your first receipt.':
+  'Try a fictional invoice and confirm the review to create your first receipt.');
+ show('#inspect-receipts',!!totals?.recorded);
+ show('#first-review',!totals?.recorded);
+ setText('#first-review',current?'Continue review':!totals?'Preview a sample':'Try a free review');
+}
+$('#first-review').onclick=()=>{
+ if(state.busy)return;
+ navigate('review');
+ if(state.view!=='review')return;
+ if(state.current?.workflow.status==='awaiting_confirmation')$('#review-panel').scrollIntoView();
+ else preview('over');
+};
+function pilotStats(stats){
+ const panel=$('#pilot-stats');
+ panel.replaceChildren();
+ show('#pilot-stats',!!state.workspace);
+ if(!state.workspace)return;
+ if(!stats){panel.append(node('p','Pilot evidence unavailable.'));return;}
+ panel.append(node('h3','Matched sandbox activity'),
+  node('p','Latest '+stats.windowSize+' workspace attempts (up to 50). Fictional reviews matched to the activity log.'),
+  line('Delegated reviews',stats.matched),line('Distinct owner DIDs',stats.ownerCount),
+  line('Owners with multiple reviews',stats.repeatOwners),line('Distinct agent DIDs',stats.agentCount));
+}
+let checking,expiryTimer;
+function connection(report){
+ clearTimeout(expiryTimer);
+ const connected=report?.status==='connected'&&report.serviceAuthenticated&&report.trustAnchorVerified;
+ setText('#connection-title',connected?'Service connected':report?'Service check incomplete':'Checking the service…');
+ setText('#connection-copy',connected?
+  'The service can reach Terminal 3. Only fictional data is allowed.'+(report.mapAclVerified?'':' Independent verification of map permissions is pending.'):
+  'Local reviews are available without a Terminal 3 account. Private data stays disabled.');
+ const strip=$('#proof-strip');
+ strip.replaceChildren();
+ for(const [key,label] of [['trustAnchorVerified','Trust anchor'],['registeredArtifactVerified','Registered contract'],['mapActive','Private map active'],['agentIdentityVerified','Agent identity']]){
+  if(report?.[key]===true)strip.append(node('span','✓ '+label,'tag good'));
+ }
+ setText('#checked-time',report?'Checked '+new Date(report.checkedAt).toLocaleString()+' · Read-only · Shared service snapshot':'');
+ if(report?.expiresAt)expiryTimer=setTimeout(()=>{
+  state.integration=null;
+  renderIntegration(null);
+  setText('#connection-title','Check expired');
+ },Math.max(0,Date.parse(report.expiresAt)-Date.now()));
+}
+async function checkService(){
+ if(checking)return checking;
+ if(Date.parse(state.integration?.expiresAt)>Date.now())return;
+ const control=$('#integration-check');
+ control.disabled=true;
+ setText('#connection-title','Checking the service…');
+ checking=api('/api/workspace/check',{}).then(renderIntegration).catch(()=>{
+  renderIntegration(null);
+  setText('#connection-title','Service check unavailable');
+  setText('#integration-note','Try again later. No contract was executed by this check.');
+ }).finally(()=>{checking=null;control.disabled=false;});
+ return checking;
+}
+async function refreshAccessLabel(){
+ try{
+  const report=await api('/api/owner/status');
+  if(state.view==='review'&&report.enabled)setText('#connect-start','Connect with Terminal 3');
+ }catch{/* Local review stays available. */}
+}
+function enterTrust(){
+ if(state.summary)activity(state.summary);
+ refreshOwner();
+ checkService();
+}
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden&&state.view==='trust')checkService();
+});
+$('#integration-check').onclick=()=>{
+ if(Date.parse(state.integration?.expiresAt)>Date.now()){
+  $('#diagnostics-panel').open=true;
+  $('#diagnostics-panel').scrollIntoView();
+ }else checkService();
+};
 function renderIntegration(report){
+ connection(report);
+ setText('#integration-check',report?'View diagnostics':'Check integration');
  state.integration=report;const area=$('#integration-rows');
  const flag=(label,value)=>line(label,report?(value?'Confirmed':'Not confirmed'):'Not checked',report?(value?'good':'warn'):'');
  const serviceVerified=report?.serviceAuthenticated===true&&report?.trustAnchorVerified===true;
@@ -205,7 +297,6 @@ function renderIntegration(report){
  statusText('#integration-state',integrationLabel,report?(report.mapAclVerified?'good':'warn'):'');
  setText('#integration-note',report?`Checked ${new Date(report.checkedAt).toLocaleString('en-US')}. ${report.diagnostic?.replaceAll('_',' ')||'Read-only check complete'}. No contract execution or adoption proven.`:'Run a check to confirm current state from the node.');
 }
-$('#integration-check').onclick=()=>action(async()=>{setText('#integration-note','Checking verified sandbox service…');renderIntegration(await api('/api/workspace/check',{}));});
 const ownerLabels={disabled:'Not enabled',workspace_required:'Workspace required',ready:'Ready to sign in',code_sent:'Code sent',authenticated:'Identity verified',stored:'Fictional case stored',granted:'Owner grant verified',executed:'Delegated review verified',deleted:'Fictional case deleted',unconfirmed:'Reconcile required'};
 const guidanceText={
  reconcile:'Check the uncertain result before any further writes.',
@@ -295,6 +386,27 @@ function renderRuns(runs){
 }
 
 let ownerExpiryTimer;
+function renderJourney(report){
+ const area=$('#owner-journey');
+ area.replaceChildren();
+ if(!report||report.status==='disabled')return;
+ const items=[
+  ['Workspace',!!state.workspace],
+  ['Identity',report.ownerIdentityVerified],
+  ['Test invoice',report.stored],
+  ['Permission',report.memberGrantVerified],
+  ['Review',report.delegatedInvocationVerified]
+ ];
+ let active=false;
+ for(const [name,done] of items){
+  const item=node('li',(done?'✓ ':'')+name,done?'good':'');
+  if(!done&&!active&&report.status!=='unconfirmed'&&!report.delegatedInvocationVerified){
+   item.setAttribute('aria-current','step');
+   active=true;
+  }
+  area.append(item);
+ }
+}
 function renderOwner(report){
  clearTimeout(ownerExpiryTimer);
  if(report?.memberGrantVerified&&report.grantExpiresAt){
@@ -304,6 +416,14 @@ function renderOwner(report){
  }
  renderMonitor(report);
  state.owner=report;const phase=report?.status;
+ const available=!!phase&&phase!=='disabled';
+ renderJourney(report);
+ show('#access-intro',!available);
+ show('#owner-panel',available);
+ show('#access-details',!!report?.ownerIdentityVerified);
+ show('.monitor',!!report?.ownerIdentityVerified);
+ setText('#access-message',!report?'Sign-in status unavailable.': 'Guest mode · You can check policy and record a receipt. Owner sign-in and delegated reviews are unavailable in this deployment.');
+ setText('#connect-start',available?'Connect with Terminal 3':'Explore Terminal 3');
  statusText('#owner-state',ownerLabels[phase]||'Not checked',phase==='unconfirmed'||phase==='disabled'?'warn':report?.ownerIdentityVerified?'good':'');
  statusText('#gate-owner',!report?'Not checked':report.ownerIdentityVerified?'Verified':phase==='disabled'?'Not enabled':'Not verified',report?.ownerIdentityVerified?'good':report?'warn':'');
  statusText('#gate-grant',report?.memberGrantVerified?'Verified':'Not verified',report?.memberGrantVerified?'good':'warn');
@@ -336,17 +456,17 @@ function renderOwner(report){
  show('#owner-rows',!!report&&!['disabled','workspace_required'].includes(phase));
  show('#owner-open-workspace',phase==='workspace_required');show('#owner-login',phase==='ready');show('#owner-code',phase==='code_sent');
  show('#owner-actions',['code_sent','authenticated','stored','granted','executed','deleted','unconfirmed'].includes(phase));
- show('#owner-store',phase==='authenticated'&&report.availableCredits!=='0');show('#owner-grant',phase==='stored'&&!['expired','conflict','unknown','unconfirmed'].includes(report.accessState));show('#owner-execute',phase==='granted'&&report?.delegatedEnabled&&report?.memberGrantVerified);show('#owner-copy',!!report?.reference);show('#owner-reconcile',!!report?.canReconcile);show('#owner-forget',['stored','granted','executed'].includes(phase));
- setText('#owner-action-note',phase==='authenticated'&&report.availableCredits==='0'?'Fund your sandbox owner identity, then check credits again.':phase==='authenticated'?'Store a fixed fictional USD invoice in the registered sandbox contract. Map ACL readback may be unavailable.':phase==='stored'?'Authorize the configured agent to call review on this contract version for up to one hour. This grant is not limited to a single reference; use a synthetic-only owner identity.':phase==='unconfirmed'?'Do not repeat an uncertain write.':phase==='granted'?(report?.delegatedEnabled?'Run one synthetic review using your existing grant. A missing organisation grant blocks execution.':'Delegated execution is not enabled. Copy the reference for operator reconciliation.'):'executed'===phase?'Delete the fictional record when finished. Signing out does not revoke the grant.':'');
+ show('#owner-store',phase==='authenticated'&&/^[1-9]\d*$/.test(report.availableCredits??''));show('#owner-grant',phase==='stored'&&!['expired','conflict','unknown','unconfirmed'].includes(report.accessState));show('#owner-execute',phase==='granted'&&report?.delegatedEnabled&&report?.memberGrantVerified);show('#owner-copy',!!report?.reference);show('#owner-reconcile',!!report?.canReconcile);show('#owner-forget',['stored','granted','executed'].includes(phase));
+ setText('#owner-action-note',phase==='authenticated'&&report.availableCredits==null?'Check your balance before storing a fictional invoice. This reads your account without spending credits on a review.':phase==='authenticated'&&report.availableCredits==='0'?'Fund your sandbox owner identity, then check credits again.':phase==='authenticated'?'Store a fixed fictional USD invoice in the registered sandbox contract. Map ACL readback may be unavailable.':phase==='stored'?'Authorize the configured agent to call review on this contract version for up to one hour. This grant is not limited to a single reference; use a synthetic-only owner identity.':phase==='unconfirmed'?'Do not repeat an uncertain write.':phase==='granted'?(report?.delegatedEnabled?'Run one synthetic review using your existing grant. A missing organisation grant blocks execution.':'Delegated execution is not enabled. Copy the reference for operator reconciliation.'):'executed'===phase?'Delete the fictional record when finished. Signing out does not revoke the grant.':'');
 }
 async function refreshOwner(){
  const epoch=state.scopeEpoch,request=++state.ownerRequest;
  try{const report=await api('/api/owner/status');if(epoch===state.scopeEpoch&&request===state.ownerRequest)renderOwner(report);
   if(state.workspace){let evidence;try{evidence=await api('/api/owner/evidence');}catch{}
-   if(epoch===state.scopeEpoch&&request===state.ownerRequest){show('#owner-evidence',true);const runs=evidence?.runs;renderRuns(runs);setText('#owner-evidence-count',runs?runs.filter(r=>r.status==='completed').length:'—');setText('#owner-evidence-pending',runs?runs.filter(r=>r.status!=='completed').length:'—');setText('#owner-evidence-audit',runs?runs.filter(r=>r.activityLogReconciled).length:'—');}}
+   if(epoch===state.scopeEpoch&&request===state.ownerRequest){show('#owner-evidence',true);const runs=evidence?.runs;pilotStats(evidence?.analytics);renderRuns(runs);setText('#owner-evidence-count',runs?runs.filter(r=>r.status==='completed').length:'—');setText('#owner-evidence-pending',runs?runs.filter(r=>r.status!=='completed').length:'—');setText('#owner-evidence-audit',runs?runs.filter(r=>r.activityLogReconciled).length:'—');}}
   else if(epoch===state.scopeEpoch&&request===state.ownerRequest)show('#owner-evidence',false);
  }
- catch{if(epoch===state.scopeEpoch&&request===state.ownerRequest){renderOwner(null);show('#monitor-history',false);$('#monitor-runs').replaceChildren();setText('#owner-note','Owner status unavailable. Reload before continuing.');}}
+ catch{if(epoch===state.scopeEpoch&&request===state.ownerRequest){renderOwner(null);show('#pilot-stats',false);show('#monitor-history',false);$('#monitor-runs').replaceChildren();setText('#owner-note','Owner status unavailable. Reload before continuing.');}}
 }
 async function ownerAction(operation,payload){
  await action(async()=>{try{await api('/api/owner/'+operation,payload);}finally{await refreshOwner();}});
@@ -369,14 +489,14 @@ $('#owner-forget').onclick=()=>ownerAction('forget',{confirm:true});
 $('#owner-leave').onclick=()=>ownerAction('leave',{});
 $('#owner-copy').onclick=async()=>{const data=state.owner;if(!data?.reference)return;try{await navigator.clipboard.writeText(JSON.stringify({ownerDid:data.ownerDid,reference:data.reference,contract:data.contract,environment:'sandbox',countsTowardAdoption:false},null,2));alert('Synthetic pilot reference copied.');}catch{alert('Copy the reference manually.',true);}};
 function wipeKey(){state.keyPending=false;setText('#access-key','');show('#created-key',false);show('#workspace-next',!!state.workspace);$('#create-form button').disabled=state.summary?.storage?.available===false;$('#restore-form button').disabled=state.summary?.storage?.available===false;$('#leave-workspace').disabled=false;}
-async function switchWorkspace(workspace){state.scopeEpoch++;state.ownerRequest++;state.caseRequest++;renderOwner(null);show('#monitor-history',false);$('#monitor-runs').replaceChildren();show('#owner-evidence',false);$('#owner-login').reset();$('#owner-code').reset();resetReview();state.cases=[];renderCases();renderIntegration(null);applyWorkspace(workspace);await refreshSummary();await refreshCases();await refreshOwner();}
+async function switchWorkspace(workspace){state.scopeEpoch++;state.ownerRequest++;state.caseRequest++;renderOwner(null);show('#pilot-stats',false);show('#monitor-history',false);$('#monitor-runs').replaceChildren();show('#owner-evidence',false);$('#owner-login').reset();$('#owner-code').reset();resetReview();state.cases=[];renderCases();renderIntegration(null);applyWorkspace(workspace);await refreshSummary();await refreshCases();await refreshOwner();}
 $('#create-form').onsubmit=e=>{e.preventDefault();const form=e.currentTarget;action(async()=>{if(state.keyPending)throw Error('Save the current workspace access key first.');const f=new FormData(form);const d=await api('/api/workspaces/create',{name:f.get('name'),policy:{currency:f.get('currency'),limitCents:Number(f.get('limit'))}});wipeKey();setText('#access-key',d.accessKey);state.keyPending=true;show('#created-key',true);show('#workspace-next',false);$('#create-form button').disabled=true;$('#restore-form button').disabled=true;$('#leave-workspace').disabled=true;navigate('settings',{refresh:false});await switchWorkspace(d.workspace);form.reset();alert('Workspace created. Save the access key before leaving.');});};
 $('#copy-key').onclick=async()=>{try{await navigator.clipboard.writeText($('#access-key').textContent);alert('Workspace access key copied.');}catch{alert('Copy the access key manually; clipboard is unavailable.',true);}};
 $('#hide-key').onclick=wipeKey;
 $('#restore-form').onsubmit=e=>{e.preventDefault();const form=e.currentTarget;action(async()=>{if(state.keyPending)throw Error('Save the current workspace access key first.');const f=new FormData(form),d=await api('/api/workspaces/restore',{accessKey:f.get('accessKey')});form.reset();wipeKey();await switchWorkspace(d.workspace);alert('Workspace opened.');navigate('review');});};
 $('#leave-workspace').onclick=()=>action(async()=>{if(state.keyPending)throw Error('Save the current workspace access key first.');await api('/api/workspaces/leave',{});wipeKey();await switchWorkspace(null);alert('Workspace closed. Reopen it with your access key.');});
-$('#policy-form').onsubmit=e=>{e.preventDefault();const form=e.currentTarget;action(async()=>{if(!state.workspace)throw Error('Open a workspace first');const f=new FormData(form),d=await api('/api/workspaces/policy',{currency:f.get('currency'),limitCents:Number(f.get('limit')),revision:state.workspace.policy.revision});resetReview();applyWorkspace(d.workspace);updateConversion();await refreshSummary();alert('Policy updated. Unconfirmed reviews must be compiled again.');});};
+$('#policy-form').onsubmit=e=>{e.preventDefault();const form=e.currentTarget;action(async()=>{if(!state.workspace)throw Error('Open a workspace first');const f=new FormData(form),d=await api('/api/workspaces/policy',{currency:f.get('currency'),limitCents:Number(f.get('limit')),revision:state.workspace.policy.revision});resetReview();applyWorkspace(d.workspace);intro();activity(d);updateConversion();await refreshSummary();alert('Policy updated. Unconfirmed reviews must be compiled again.');});};
 $('#technical').onsubmit=e=>{e.preventDefault();action(async()=>{const mode=$('#mode').value,input=$('#text').value;setText('#technical-output','Running…');try{setText('#technical-output',JSON.stringify(await api('/api/'+mode,mode==='intent'?{intent:input}:{operation:'sha256',text:input}),null,2));}catch(err){setText('#technical-output',err.message);}});};
 navigate(viewFromHash(),{historyMode:'none',refresh:false,scroll:false});
 setInterval(()=>{if(state.view==='trust'&&!state.busy&&!document.hidden)refreshOwner();},60000);
-(async()=>{setBusy(true);try{const release=await api('/api/release');setText('#build-label','Build '+(release.revision?.slice(0,12)||'local'));setText('#release-info','Build: '+(release.revision||'local development')+' · private WASM: '+(release.privateContract?.version||'not bundled'));await refreshSummary();const current=await api('/api/review/current');if(current.plan&&current.workflow)renderReview(current.plan,current.workflow);await refreshCases();if(state.view==='trust')await refreshOwner();}catch(e){alert('Initial load failed: '+e.message,true);}finally{setBusy(false);}})();
+(async()=>{setBusy(true);try{const release=await api('/api/release');setText('#build-label','Build '+(release.revision?.slice(0,12)||'local'));setText('#release-info','Build: '+(release.revision||'local development')+' · private WASM: '+(release.privateContract?.version||'not bundled'));await refreshSummary();const current=await api('/api/review/current');if(current.plan&&current.workflow)renderReview(current.plan,current.workflow);await refreshCases();if(state.view==='trust'){checkService();await refreshOwner();}else if(state.view==='review'){refreshAccessLabel();}}catch(e){alert('Initial load failed: '+e.message,true);}finally{setBusy(false);}})();

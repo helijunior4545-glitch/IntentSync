@@ -1,5 +1,9 @@
 import {gzipSync} from 'node:zlib';
 
+// Only the IntentSync Studio deployment has this public alias. Never trust
+// forwarded headers, sibling tenants, or the Host header by itself.
+const studioOrigin='https://p-d87ef42af7474d3d9052614772425c67.lojasnova.com.br';
+const publicHost='intentsync.lojasnova.com.br';
 export function allowedOrigin({method,headers},env=process.env){
  const origin=headers.origin,host=headers.host||'';
  if(headers['sec-fetch-site']==='cross-site')return false;
@@ -7,6 +11,9 @@ export function allowedOrigin({method,headers},env=process.env){
  // Preserve originless operator clients. Cookie-authenticated production
  // mutations must originate from the configured application.
  if(!origin)return !(env.NODE_ENV==='production'&&headers.cookie);
+ if(env.PUBLIC_ORIGIN===studioOrigin&&host===publicHost){
+  return origin==='https://'+publicHost&&headers['sec-fetch-site']==='same-origin';
+ }
  if(env.PUBLIC_ORIGIN)return origin===env.PUBLIC_ORIGIN;
  if(env.NODE_ENV==='production')return false;
  return /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host)&&origin==='http://'+host;

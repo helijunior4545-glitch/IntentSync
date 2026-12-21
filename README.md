@@ -217,3 +217,13 @@ See [Direct review access](docs/review-access.md) for owner identity checks, exp
 See [Review monitor](docs/review-monitor.md) for supervised sandbox checks and optional AI prioritization.
 
 See [Production readiness and recovery](docs/production-readiness.md) for the deployment checks, storage probes and rollback procedure.
+
+### Public review and Trust Center
+
+Open `/#review` and select **Try a free review**. A fictional invoice goes through the deterministic policy compiler. No account, LLM prompt, remote execution or receipt write is required for the preview. Explicit confirmation creates a receipt. The receipt does not prove a user DID.
+
+Opening `/#trust` triggers a read-only service check. Concurrent visitors share the same in-flight request and service-only result (180 seconds on connection, 30 seconds otherwise). Only a cache miss spends a check quota. The probe does not lock the session, sign in an owner or invoke a contract. The timestamp identifies the snapshot. Recheck after expiration. An active map alone never proves its ACL.
+
+Workspace pilot statistics cover the latest 50 attempts. Only completed synthetic delegated reviews with matched activity and correlated owner and agent proofs enter the counts. Repeat owners have at least two matches in that window. These counts are workspace scoped, never grant traction. User adoption and spend remain unavailable until independently reconciled. Organisation usage exports require admin access.
+
+For the custom domain set `PUBLIC_ORIGIN=https://intentsync.lojasnova.com.br` and register the exact matching HTTPS redirect before enabling owner login. During migration from this specific Studio URL the alias accepts browser POSTs with matching Host, Origin and same-origin Fetch Metadata only. Preserve Host through the reverse proxy. A change of hostname does not transfer session cookies. Keep the workspace recovery key private.

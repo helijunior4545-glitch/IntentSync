@@ -70,3 +70,18 @@ test('SQLite refuses a replaced volume or database and recovers the original wor
   assert.equal((await runtime.requireReady()).get(workspace.id).name,'Recovery');
  }finally{await runtime.close();await rm(dir,{recursive:true,force:true});}
 });
+
+test('IntentSync alias accepts only same-origin browser POSTs on the matching Studio project',()=>{
+ const studio='https://p-d87ef42af7474d3d9052614772425c67.lojasnova.com.br';
+ const host='intentsync.lojasnova.com.br';
+ const origin='https://'+host;
+ const check=(headers={},configured=studio)=>allowedOrigin({method:'POST',
+  headers:{cookie:'session',origin,host,'sec-fetch-site':'same-origin',...headers}},
+  {NODE_ENV:'production',PUBLIC_ORIGIN:configured});
+ assert.equal(check(),true);
+ for(const invalid of [{origin:studio},{origin:origin+'.other.example'},
+  {host:'other.lojasnova.com.br','x-forwarded-host':host},{origin:'http://'+host},
+  {'sec-fetch-site':'same-site'},{'sec-fetch-site':'cross-site'},{'sec-fetch-site':undefined}])
+  assert.equal(check(invalid),false);
+ assert.equal(check({},'https://different.example'),false);
+});

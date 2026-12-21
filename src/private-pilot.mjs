@@ -50,7 +50,7 @@ export async function grantPrivateReview({env=process.env,artifact=privateArtifa
  await step('local_private_artifact',artifact);
  return grantPilotReview({env,...options,contractPattern:CONTRACT,version:PRIVATE_VERSION,exclusive:true});
 }
-function validateMap(status,id){
+export function validateMap(status,id){
  if(!Number.isSafeInteger(id)||id<=0||status?.visibility!=='private'||
     !strict(status.readers,'only')||!strict(status.writers,'only')||
     !Array.isArray(status.readers.only)||!Array.isArray(status.writers.only)||

@@ -44,7 +44,7 @@
    <button data-view="review" aria-current="page" title="Review desk"><svg class="icon nav-icon" aria-hidden="true"><use href="#i-review"/></svg><span class="nav-label">Review</span><span class="nav-full">Review desk</span></button>
    <button data-view="cases" title="Case inbox"><svg class="icon nav-icon" aria-hidden="true"><use href="#i-inbox"/></svg><span class="nav-label">Cases</span><span class="nav-full">Case inbox</span><span id="case-count" class="nav-count">0</span></button>
    <button data-view="evidence" title="Evidence center"><svg class="icon nav-icon" aria-hidden="true"><use href="#i-evidence"/></svg><span class="nav-label">Evidence</span><span class="nav-full">Evidence</span></button>
-   <button data-view="trust" title="Trust and agents"><svg class="icon nav-icon" aria-hidden="true"><use href="#i-trust"/></svg><span class="nav-label">Trust</span><span class="nav-full">Trust &amp; agents</span></button>
+   <button data-view="trust" title="Trust Center"><svg class="icon nav-icon" aria-hidden="true"><use href="#i-trust"/></svg><span class="nav-label">Trust</span><span class="nav-full">Trust Center</span></button>
    <button data-view="settings" title="Workspace settings"><svg class="icon nav-icon" aria-hidden="true"><use href="#i-workspace"/></svg><span class="nav-label">Workspace</span><span class="nav-full">Workspace</span></button>
   </nav>
   <div class="sidebar-bottom"><span class="integration-label"><svg class="icon" aria-hidden="true"><use href="#i-link"/></svg> Terminal 3 integration</span><small>Independent application</small><small id="build-label">Loading release…</small></div>
@@ -54,7 +54,16 @@
    <div id="app-alert" class="alert hidden" role="status" aria-live="polite"></div>
    <div id="storage-alert" class="mode-notice warning hidden" role="status"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><div><strong>Storage unavailable — preview only</strong><span>Workspace access, confirmations and receipt recording are paused until persistent storage is ready.</span></div></div>
    <section id="view-review" class="view">
-    <div class="page-title"><div><h1>Review desk</h1><p>Check payment requests, resolve exceptions and record decisions.</p></div><button class="button secondary" id="sample-preview" type="button">Preview sample <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button></div>
+    <section class="intro" id="start-here">
+     <div><span class="eyebrow">PAYMENT REVIEW</span>
+      <h1>Would you clear a $12,000 invoice?</h1>
+      <p>The limit is $10,000. Check the exception, decide what to do and get a receipt. No sign-in required.</p>
+      <div class="actions"><button class="button primary" id="sample-preview" type="button">Try a free review <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+       <button class="button secondary" data-view="trust" id="connect-start">Explore Terminal 3</button></div>
+     </div>
+     <div class="invoice-art" aria-hidden="true"><span>Sample invoice</span><strong>$12,000</strong><div class="threshold"></div><span>$10,000 limit <b>+20%</b></span></div>
+    </section>
+    <div class="page-title hidden" id="resume"><div><h1>Review desk</h1><p>Inspect the recommendation before confirming.</p></div></div>
     <div class="mode-notice"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg><div><strong>Synthetic data only.</strong> <span>AI input goes to OpenAI. No payments or real private records.</span></div></div>
     <section class="activity-summary" aria-label="Workspace activity"><div class="metrics">
      <div class="metric"><span>Recorded cases</span><strong id="metric-recorded">—</strong><small>Current workspace</small></div>
@@ -109,14 +118,56 @@
     <div class="desk-grid evidence-grid"><section class="panel"><h2>Receipts</h2><div id="receipts" class="empty">No receipts yet.</div></section><section class="panel" id="receipt-panel" tabindex="-1"><h2>Receipt details</h2><div id="evidence"><div class="empty">Select a receipt to inspect its contents.</div></div></section></div>
    </section>
    <section id="view-trust" class="view hidden">
-    <div class="page-title"><div><h1>Trust &amp; agents</h1><p>Separate human consent, service trust and agent authorization.</p></div><button class="button secondary" id="integration-check">Check integration</button></div>
-    <div class="trust-gates" aria-label="Trust readiness" aria-live="polite">
-     <div class="gate"><svg class="icon" aria-hidden="true"><use href="#i-link"/></svg><div><span>Service identity</span><strong id="gate-service">Not checked</strong></div></div>
-     <div class="gate"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg><div><span>Data owner</span><strong id="gate-owner">Not checked</strong></div></div>
-     <div class="gate"><svg class="icon" aria-hidden="true"><use href="#i-review"/></svg><div><span>Member grant</span><strong id="gate-grant">Not verified</strong></div></div>
-     <div class="gate"><svg class="icon" aria-hidden="true"><use href="#i-trust"/></svg><div><span>Delegated execution</span><strong id="gate-execution">Not verified</strong></div></div>
+    <div class="page-title"><div><h1>Trust Center</h1><p>See what was checked and who can act on your behalf.</p></div>
+     <button class="button secondary" id="integration-check">Check integration</button></div>
+    <section class="panel connection" aria-live="polite">
+     <span class="eyebrow">TERMINAL 3 · SANDBOX</span>
+     <h2 id="connection-title">Checking the service…</h2>
+     <p id="connection-copy">You can review a fictional invoice while this runs.</p>
+     <div class="proof-strip" id="proof-strip"></div>
+     <p id="checked-time"></p>
+    </section>
+    <div class="trust-columns">
+     <div class="panel-column">
+      <section class="panel activity-card">
+       <div class="panel-heading"><h2>Your review activity</h2><span id="activity-scope" class="tag">This session</span></div>
+       <div class="metrics two">
+        <div class="metric"><span>Local receipts</span><strong id="analytics-local">—</strong></div>
+        <div class="metric"><span>Sandbox receipts</span><strong id="analytics-remote">—</strong></div>
+       </div>
+       <p id="receipt-hint"></p>
+       <button class="button primary" id="first-review">Try a free review</button>
+       <button class="button secondary hidden" data-view="evidence" id="inspect-receipts">View receipts</button>
+       <div id="pilot-stats" class="hidden"></div>
+      <div id="owner-evidence" class="data-rows hidden"><div class="line"><span>Recorded delegated reviews (latest 50)</span><strong id="owner-evidence-count">—</strong></div><div class="line"><span>Unconfirmed attempts</span><strong id="owner-evidence-pending">—</strong></div><div class="line"><span>Activity log matches</span><strong id="owner-evidence-audit">—</strong></div><a class="external" href="/api/owner/evidence" target="_blank" rel="noopener noreferrer">View evidence JSON ↗</a><p class="muted">Synthetic execution evidence only. Activity matches do not attest a private reference. No adoption is counted.</p></div>
+      </section>
+      <section class="panel adoption-card"><h2>How we measure adoption</h2>
+       <p>We need a reconciled Terminal 3 usage report to publish unique users and credits. Visitor sessions and synthetic smoke tests do not count as verified adoption.</p>
+       <details><summary>See reporting status</summary>
+       <div class="line"><span>Verified unique DIDs</span><strong id="adoption-dids">Not reconciled</strong></div>
+       <div class="line"><span>Credits consumed</span><strong id="adoption-credits">Not reconciled</strong></div>
+       <p>A credit balance shows what remains. It cannot tell us what users spent.</p></details>
+      </section>
+     </div>
+     <div class="panel-column">
+      <section class="panel" id="access-intro"><h2>Your access</h2><p id="access-message">Checking sign-in options…</p>
+       <button class="button secondary" data-view="review">Back to review desk</button>
+      </section>
+     <section class="panel owner-card hidden" id="owner-panel" tabindex="-1"><div class="panel-heading"><div><h2>Connect with Terminal 3</h2><p>Terminal 3 · sandbox</p></div><span class="tag" id="owner-state">Not checked</span></div>
+      <ol id="owner-journey" aria-label="Your sandbox review"></ol>
+      <p class="muted" id="owner-note" role="status">Checking owner sign-in availability.</p>
+      <button id="owner-open-workspace" class="button primary hidden" data-view="settings">Open a workspace</button>
+      <form id="owner-login" class="hidden"><label>Email<input name="email" type="email" autocomplete="email" maxlength="254" required></label><label class="owner-consent"><input name="consent" type="checkbox" required><span>I agree to send my email to Terminal 3 for sandbox identity verification. Only fictional case data will be used.</span></label><button class="button primary">Send verification code</button></form>
+      <form id="owner-code" class="hidden"><label>Verification code<input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{4,10}" maxlength="10" required></label><button class="button primary">Verify identity</button></form>
+      <div id="owner-actions" class="hidden"><p class="muted" id="owner-action-note"></p><div class="actions"><button class="button secondary hidden" id="owner-access" type="button">Check direct grant</button><button class="button secondary hidden" id="owner-revoke" type="button">Revoke review access</button><button class="button secondary hidden" id="owner-credits" type="button">Check credits</button><button class="button primary hidden" id="owner-store" type="button">Store fictional case</button><button class="button primary hidden" id="owner-grant" type="button">Authorize review for 1 hour</button><button class="button primary hidden" id="owner-execute" type="button">Run delegated review</button><button class="button secondary hidden" id="owner-reconcile" type="button">Check uncertain result</button><button class="button secondary hidden" id="owner-forget" type="button">Delete fictional case</button><button class="button secondary hidden" id="owner-copy" type="button">Copy pilot reference</button><button class="button secondary" id="owner-leave" type="button">Sign out</button></div></div>
+      <details id="access-details"><summary>Permission details</summary><div id="owner-rows" class="data-rows"></div></details>
+
+      <p class="muted">Never enter wallet keys or API keys here.</p><details class="safety-details"><summary>Owner security &amp; scope</summary><p>This pilot cannot authorize payments or real private records. Signing out does not revoke a delegation already granted.</p><a class="external" href="https://terminal3.io/products/agent-developer-kit" target="_blank" rel="noopener noreferrer">Terminal 3 onboarding ↗</a></details>
+     </section>
+
+     </div>
     </div>
-    <section class="panel monitor" aria-labelledby="monitor-title">
+    <section class="panel monitor hidden" aria-labelledby="monitor-title">
      <div class="panel-heading"><div><h2 id="monitor-title">Review monitor</h2><p id="monitor-time">Sandbox · Read-only checks</p></div><span id="monitor-mode" class="tag">Manual</span></div>
      <div class="monitor-grid">
       <div><span>Owner credits · base units</span><strong id="monitor-balance">—</strong></div>
@@ -132,28 +183,19 @@
      </div>
      <div id="monitor-history" class="hidden"><h3>Recent workspace reviews</h3><div id="monitor-runs"></div></div>
     </section>
-    <div class="trust-layout"><div class="panel-column">
-     <section class="panel owner-card" id="owner-panel"><div class="panel-heading"><div><h2>Data owner</h2><p>Terminal 3 · sandbox</p></div><span class="tag" id="owner-state">Not checked</span></div>
-      <p class="muted" id="owner-note" role="status">Checking owner sign-in availability.</p>
-      <button id="owner-open-workspace" class="button primary hidden" data-view="settings">Open a workspace</button>
-      <form id="owner-login" class="hidden"><label>Email<input name="email" type="email" autocomplete="email" maxlength="254" required></label><label class="owner-consent"><input name="consent" type="checkbox" required><span>I agree to send my email to Terminal 3 for sandbox identity verification. Only fictional case data will be used.</span></label><button class="button primary">Send verification code</button></form>
-      <form id="owner-code" class="hidden"><label>Verification code<input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{4,10}" maxlength="10" required></label><button class="button primary">Verify identity</button></form>
-      <div id="owner-actions" class="hidden"><p class="muted" id="owner-action-note"></p><div class="actions"><button class="button secondary hidden" id="owner-access" type="button">Check direct grant</button><button class="button secondary hidden" id="owner-revoke" type="button">Revoke review access</button><button class="button secondary hidden" id="owner-credits" type="button">Check credits</button><button class="button primary hidden" id="owner-store" type="button">Store fictional case</button><button class="button primary hidden" id="owner-grant" type="button">Authorize review for 1 hour</button><button class="button primary hidden" id="owner-execute" type="button">Run delegated review</button><button class="button secondary hidden" id="owner-reconcile" type="button">Check uncertain result</button><button class="button secondary hidden" id="owner-forget" type="button">Delete fictional case</button><button class="button secondary hidden" id="owner-copy" type="button">Copy pilot reference</button><button class="button secondary" id="owner-leave" type="button">Sign out</button></div></div>
-      <div id="owner-rows" class="data-rows"></div>
-      <div id="owner-evidence" class="data-rows hidden"><div class="line"><span>Recorded delegated reviews (latest 50)</span><strong id="owner-evidence-count">—</strong></div><div class="line"><span>Unconfirmed attempts</span><strong id="owner-evidence-pending">—</strong></div><div class="line"><span>Activity log matches</span><strong id="owner-evidence-audit">—</strong></div><a class="external" href="/api/owner/evidence" target="_blank" rel="noopener noreferrer">View evidence JSON ↗</a><p class="muted">Synthetic execution evidence only. Activity matches do not attest a private reference. No adoption is counted.</p></div>
-      <p class="muted">Never enter wallet keys or API keys here.</p><details class="safety-details"><summary>Owner security &amp; scope</summary><p>This pilot cannot authorize payments or real private records. Signing out does not revoke a delegation already granted.</p><a class="external" href="https://terminal3.io/products/agent-developer-kit" target="_blank" rel="noopener noreferrer">Terminal 3 onboarding ↗</a></details>
-     </section>
-     <section class="panel adoption-card"><div class="panel-heading"><h2>Adoption analytics</h2><span class="tag">Unreconciled</span></div><div class="metrics two">
-      <div class="metric mini"><span>Verified unique DIDs</span><strong id="adoption-dids">—</strong><small>Not reconciled</small></div>
-      <div class="metric mini"><span>Verified credits</span><strong id="adoption-credits">—</strong><small>Not reconciled</small></div>
-      </div><div class="line"><span>Local review receipts</span><strong id="analytics-local">—</strong></div><div class="line"><span>Sandbox review receipts</span><strong id="analytics-remote">—</strong></div><p class="muted">Visitor sessions and synthetic smoke tests do not count as verified adoption.</p></section>
-    </div><div class="panel-column">
+    <details class="technical" id="diagnostics-panel"><summary>Developer diagnostics</summary>
+    <div class="trust-gates" aria-label="Trust readiness" aria-live="polite">
+     <div class="gate"><svg class="icon" aria-hidden="true"><use href="#i-link"/></svg><div><span>Service identity</span><strong id="gate-service">Not checked</strong></div></div>
+     <div class="gate"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg><div><span>Data owner</span><strong id="gate-owner">Not checked</strong></div></div>
+     <div class="gate"><svg class="icon" aria-hidden="true"><use href="#i-review"/></svg><div><span>Member grant</span><strong id="gate-grant">Not verified</strong></div></div>
+     <div class="gate"><svg class="icon" aria-hidden="true"><use href="#i-trust"/></svg><div><span>Delegated execution</span><strong id="gate-execution">Not verified</strong></div></div>
+    </div>
      <section class="panel integration-card">
       <div class="panel-heading"><div><h2>Terminal 3 integration</h2><p>Read-only service checks</p></div><span class="tag" id="integration-state">Not checked</span></div>
       <div id="integration-rows" class="data-rows"></div><p class="muted" id="integration-note" role="status">Run a check to confirm current state from the node.</p>
      </section>
      <section class="panel release-card"><h2>Release diagnostics</h2><p id="release-info" class="muted">Loading release…</p><details><summary>Developer utility</summary><form id="technical"><label>Operation<select id="mode"><option value="execute">Direct SHA-256</option><option value="intent">AI hash intent</option></select></label><label>Public text<textarea id="text" maxlength="8192"></textarea></label><button class="button secondary">Execute utility</button></form><pre id="technical-output" role="status"></pre></details></section>
-    </div></div>
+    </details>
    </section>
    <section id="view-settings" class="view hidden">
     <div class="page-title"><div><h1>Workspace settings</h1><p>Create or reopen a workspace; configure its review policy.</p></div></div>

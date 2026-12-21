@@ -386,3 +386,40 @@ td .button { min-height: 32px; }
 #open-exceptions:hover { background:var(--panel-inset); border-color:var(--warn); }
 #pending-total { color:var(--accent); overflow-wrap:anywhere; }
 .scenarios b svg, #open-exceptions svg { display:inline-block; vertical-align:middle; width:14px; height:14px; }
+
+/* Public onboarding and service evidence */
+.intro,.connection {
+ background:radial-gradient(ellipse at 90% 0%,#174546,transparent 65%),var(--panel);
+ border:1px solid #2a4950;
+ border-radius:16px;
+ padding:clamp(16px,2.2vw,32px);
+ margin-bottom:16px;
+}
+.intro,.trust-columns {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+.intro {grid-template-columns:1fr 230px;align-items:center}
+.intro h1,.connection h2 {font-size:clamp(22px,2.2vw,34px);letter-spacing:-.04em;line-height:1.18;margin:9px 0}
+.intro p,.connection p {color:var(--muted);max-width:64ch;margin:6px 0}
+.eyebrow {letter-spacing:.16em;font-size:11px;font-weight:750;color:var(--accent)}
+.invoice-art {background:#0a1923;border:1px solid #355360;border-radius:14px;box-shadow:0 8px 26px #071a2255;padding:18px;display:grid;gap:7px;font-size:12px;color:var(--muted)}
+.invoice-art strong {font-size:30px;color:var(--text);letter-spacing:-1px}
+.invoice-art b {float:right;color:var(--warn)}
+.threshold {height:7px;border-radius:6px;background:linear-gradient(90deg,var(--accent) 82.8%,transparent 82.8% 83.5%,var(--warn) 83.5%)}
+.proof-strip {display:flex;gap:8px;flex-wrap:wrap;margin:15px 0}
+.proof-strip:empty {display:none}
+#checked-time {font-size:12px}
+.technical,.trust-columns + .monitor {margin-top:16px}
+.technical > summary {padding:14px;background:var(--panel);border-radius:10px;font-size:14px}
+.technical > *+*,#pilot-stats,#owner-evidence {margin-top:12px}
+.activity-card .metrics {margin:12px 0}
+.activity-card .metric {background:var(--panel-inset)}
+.trust-columns {margin-bottom:16px}
+#review-panel {scroll-margin-top:74px}
+@media(max-width:900px){
+ .intro,.trust-columns {grid-template-columns:minmax(0,1fr)}
+ .invoice-art {display:none}
+ .intro .actions {gap:8px}
+ .intro .button {flex:1 1 150px}
+}
+#owner-journey {display:flex;flex-wrap:wrap;list-style:none;gap:6px 12px;padding:0;font-size:12px;color:var(--muted)}
+#owner-journey li {border-bottom:2px solid var(--border);padding:5px 0}
+#owner-journey [aria-current] {color:var(--text);border-color:var(--accent)}

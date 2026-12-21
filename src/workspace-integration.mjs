@@ -1,3 +1,4 @@
+import {validateMap} from './private-pilot.mjs';
 import {sandboxSession,SandboxStageError} from './terminal3.mjs';
 import {inspectPrivateContext,tenantPrivateContext,PRIVATE_TAIL} from './private-release.mjs';
 import {resolvePilotAgent} from './delegated-pilot.mjs';
@@ -20,9 +21,34 @@ export async function workspaceIntegration({env=process.env,session=sandboxSessi
   report.mapActive=map==='active'||map?.status==='active';
   // An active lifecycle state is never readback of permissions.
   if(!report.mapActive)throw new SandboxStageError('private_map_status_unconfirmed');
+  if(map?.status==='active'&&ctx.name&&ctx.name===env.T3N_PILOT_CONTRACT&&
+     /^[1-9][0-9]*$/.test(env.T3N_PRIVATE_CONTRACT_ID||'')){
+   validateMap(map,Number(env.T3N_PRIVATE_CONTRACT_ID));
+   report.mapAclVerified=true;
+  }
   if(env.T3N_PILOT_AGENT_API_KEY&&env.T3N_PILOT_AGENT_DID){await resolveAgent({sdk:a.sdk,env});report.agentIdentityVerified=true;}
-  return {...report,status:'connected',diagnostic:'acl_readback_required'};
+  return {...report,status:'connected',diagnostic:report.mapAclVerified?'service_verified':'acl_readback_required'};
  }catch(error){return {...report,status:'partial',diagnostic:stage(error)};}})();
  pending=work;work.finally(()=>{if(pending===work)pending=undefined;}).catch(()=>{});
  let timer;try{return await Promise.race([work,new Promise(resolve=>{timer=setTimeout(()=>resolve({...base,status:'unavailable',diagnostic:'timeout'}),timeoutMs);})]);}finally{clearTimeout(timer);}
+}
+
+// Process-wide, service-only snapshot. Never put owner sessions or workspace
+// evidence here. Charge the existing remote quota only for a new probe.
+export function serviceCache(probe=workspaceIntegration,now=Date.now){
+ let current,expires=0,flight;
+ function peek(){return now()<expires?current:null;}
+ async function read(reserve){
+  if(peek())return current;
+  if(flight)return flight;
+  if(!reserve())return null;
+  flight=Promise.resolve().then(()=>probe()).then(report=>{
+   const ttl=report.status==='connected'?180000:30000;
+   expires=now()+ttl;
+   current={...report,expiresAt:new Date(expires).toISOString()};
+   return current;
+  }).finally(()=>{flight=undefined;});
+  return flight;
+ }
+ return {peek,read};
 }

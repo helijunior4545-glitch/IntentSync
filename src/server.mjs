@@ -1,3 +1,4 @@
+import {pilotAnalytics} from './pilot-analytics.mjs';
 import {allowedOrigin,publicAsset,serveAsset,lifecycle,startRuntime} from './runtime.mjs';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
@@ -13,7 +14,8 @@ import {execute} from './engine.mjs';
 import {terminal3Status} from './terminal3-status.mjs';
 import {workspaceEvidenceScope,resetWorkspaceSession,summarizeWorkspace} from './workspaces.mjs';
 import {createRuntimeStorage,StorageUnavailable} from './storage.mjs';
-import {workspaceIntegration} from './workspace-integration.mjs';
+import {serviceCache} from './workspace-integration.mjs';
+const probeCache=serviceCache();
 import {createOwnerOnboarding,OwnerFlowError} from './owner-onboarding.mjs';
 const release=await releaseInfo();
 const storage=createRuntimeStorage();
@@ -56,7 +58,7 @@ const service=lifecycle(async(req,res)=>{
  if(session.fresh)res.setHeader('Set-Cookie','intentsync='+session.id+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=3600');
  // PostgreSQL operations yield to the event loop. Serialize mutations within
  // a visitor session so workspace switching cannot race review compilation.
- const mutation=req.method==='POST';
+ const mutation=req.method==='POST'&&req.url!=='/api/workspace/check';
  if(mutation&&session.state.mutationBusy)return bad(res,409,'Another workspace operation is in progress');
  if(mutation)session.state.mutationBusy=true;
  let lockedWorkspace;
@@ -65,8 +67,8 @@ const service=lifecycle(async(req,res)=>{
    if(req.url==='/api/owner/status')return json(res,200,owner.status(session.state,session.state.workspaceId||null));
    if(req.url==='/api/workspace'){
     const status=await storage.report();
-    if(!status.available){const report=summarizeWorkspace([],null,session.state.integration||null);return json(res,200,{...report,caseTotals:null,storage:status,workspaceUnavailable:!!session.state.workspaceId});}
-    const workspace=await workspaceFor(session);return json(res,200,{...summarizeWorkspace(await storage.listReviewCases(evidenceScope(session,workspace)),workspace,session.state.integration||null),storage:status});
+    if(!status.available){const report=summarizeWorkspace([],null,probeCache.peek());return json(res,200,{...report,caseTotals:null,storage:status,workspaceUnavailable:!!session.state.workspaceId});}
+    const workspace=await workspaceFor(session);return json(res,200,{...summarizeWorkspace(await storage.listReviewCases(evidenceScope(session,workspace)),workspace,probeCache.peek()),storage:status});
    }
    if(req.url==='/api/terminal3/status'){
     if(!allow(session.state,'checks'))return bad(res,429,'Sandbox check limit reached');
@@ -76,7 +78,7 @@ const service=lifecycle(async(req,res)=>{
    if(req.url==='/api/owner/evidence'){
     if(!workspace)return bad(res,401,'Open a workspace first.');
     const runs=await (await storage.requireReady()).listPilotRuns(workspace.id);
-    return json(res,200,{schema:'intentsync.delegated-evidence.v1',syntheticOnly:true,countsTowardAdoption:false,runs});
+    return json(res,200,{schema:'intentsync.delegated-evidence.v1',syntheticOnly:true,countsTowardAdoption:false,analytics:pilotAnalytics(runs),runs});
    }
    if(req.url==='/api/review/current')return json(res,200,{workflow:reviewView(session.state.review),plan:session.state.review?.plan||null});
    if(req.url==='/api/review/cases'){await storage.requireReady();return json(res,200,{cases:await storage.listReviewCases(scope)});}
@@ -86,7 +88,7 @@ const service=lifecycle(async(req,res)=>{
   if(!writes.has(req.url))return bad(res,404,'Not found');
   const isAccess=req.url.startsWith('/api/workspaces/');
   const budget=req.url==='/api/owner/monitor'?'monitor':req.url==='/api/owner/prioritize'?'ai':req.url==='/api/owner/start'?'ownerStart':req.url==='/api/owner/finish'?'ownerFinish':req.url.startsWith('/api/owner/')?'ownerAction':isAccess?'access':req.url==='/api/workspace/check'?'checks':['/api/intent','/api/reason'].includes(req.url)?'ai':'local';
-  if(req.url!=='/api/owner/leave'&&!allow(session.state,budget))return bad(res,429,'Request limit reached; try later');
+  if(req.url!=='/api/workspace/check'&&req.url!=='/api/owner/leave'&&!allow(session.state,budget))return bad(res,429,'Request limit reached; try later');
   const payload=await body(req);
   if(req.url.startsWith('/api/owner/')){
    const operation=req.url.slice('/api/owner/'.length);
@@ -95,8 +97,8 @@ const service=lifecycle(async(req,res)=>{
   }
   if(req.url==='/api/workspace/check'){
    if(Object.keys(payload).length)throw Error('Unexpected input');
-   const currentScope=session.state.workspaceId||null;
-   const report=await workspaceIntegration();if((session.state.workspaceId||null)===currentScope)session.state.integration=report;
+   const report=await probeCache.read(()=>allow(session.state,'checks'));
+   if(!report)return bad(res,429,'Service check limit reached. Try again later.');
    return json(res,200,report);
   }
   if(req.url==='/api/workspaces/leave'){

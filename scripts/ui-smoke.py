@@ -186,6 +186,11 @@ def run(browser, origin, width, height, touch, screenshot_dir=None):
     assert not page.locator("#owner-login").is_visible()
     assert not page.locator("#owner-execute").is_visible()
     assert page.evaluate("fetch('/api/owner/evidence').then(r=>r.status)") == 401
+    expect(page.locator("#connection-title")).to_have_text("Service check incomplete")
+    expect(page.locator("#analytics-local")).to_have_text("1")
+    expect(page.locator("#diagnostics-panel")).not_to_have_attribute("open", "")
+    if screenshot_dir:
+        page.screenshot(path=str(screenshot_dir / f"center-{width}.png"))
     page.locator("#integration-check").click()
     expect(page.locator("#integration-state")).to_have_text("not configured")
     wait_ready(page)
@@ -240,6 +245,21 @@ def run(browser, origin, width, height, touch, screenshot_dir=None):
                   memberGrantVerified=True, stored=True, delegatedEnabled=True,
                   grantExpiresAt=int(time.time())+1200)
     page.route("**/api/owner/status", lambda route: route.fulfill(json=report))
+    saved = report.copy()
+    report.update(status="authenticated", stored=False, memberGrantVerified=False, availableCredits=None)
+    nav(page, "review")
+    nav(page, "trust")
+    expect(page.locator("#owner-credits")).to_be_visible()
+    expect(page.locator("#owner-store")).to_be_hidden()
+    def credits(route):
+        report.update(availableCredits="0")
+        route.fulfill(json=report)
+    page.route("**/api/owner/credits", credits)
+    page.locator("#owner-credits").click()
+    expect(page.locator("#owner-action-note")).to_contain_text("Fund your sandbox")
+    expect(page.locator("#owner-store")).to_be_hidden()
+    report.clear()
+    report.update(saved)
     calls = []
     def revoke(route):
         calls.append(route.request.post_data_json)
